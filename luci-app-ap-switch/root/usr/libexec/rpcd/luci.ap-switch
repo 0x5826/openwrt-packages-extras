@@ -13,12 +13,178 @@ local function trim(s)
 	return s:gsub("^%s+", ""):gsub("%s+$", "")
 end
 
+local function section_exists(cursor, cfg, sec)
+	return cursor:get(cfg, sec) ~= nil
+end
+
+local function ensure_section(cursor, cfg, sec, stype)
+	if not section_exists(cursor, cfg, sec) then
+		cursor:set(cfg, sec, stype)
+	end
+end
+
+local function clean_list(val)
+	local out = {}
+	if type(val) == 'table' then
+		for _, v in ipairs(val) do
+			local s = trim(v)
+			if s ~= '' then
+				table.insert(out, s)
+			end
+		end
+	elseif type(val) == 'string' then
+		local s = trim(val)
+		if s ~= '' then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+
+local function set_or_delete(cursor, cfg, sec, opt, val)
+	if val == nil then
+		cursor:delete(cfg, sec, opt)
+		return
+	end
+	if type(val) == 'table' then
+		local cleaned = clean_list(val)
+		if #cleaned == 0 then
+			cursor:delete(cfg, sec, opt)
+		else
+			cursor:set(cfg, sec, opt, cleaned)
+		end
+		return
+	end
+	local s = trim(tostring(val))
+	if s == '' then
+		cursor:delete(cfg, sec, opt)
+	else
+		cursor:set(cfg, sec, opt, s)
+	end
+end
+
+local function split_words(s)
+	local out = {}
+	if type(s) == 'table' then
+		return clean_list(s)
+	elseif type(s) == 'string' then
+		for w in s:gmatch('%S+') do
+			table.insert(out, w)
+		end
+	end
+	return out
+end
+
+local function get_lan_ipv4()
+	local lan_ip = ''
+	local conn = ubus.connect()
+	if conn then
+		local lan_status = conn:call('network.interface.lan', 'status', {})
+		if lan_status and type(lan_status['ipv4-address']) == 'table' and #lan_status['ipv4-address'] > 0 then
+			lan_ip = lan_status['ipv4-address'][1].address or ''
+		end
+		conn:close()
+	end
+	return lan_ip
+end
+
+local function bridge_add_port(cursor, dev)
+	if not dev or dev == '' then return false end
+	local handled = false
+	local added = false
+
+	cursor:foreach('network', 'device', function(s)
+		if s.name == 'br-lan' then
+			handled = true
+			local ports = clean_list(s.ports)
+			local exists = false
+			for _, p in ipairs(ports) do
+				if p == dev then
+					exists = true
+					break
+				end
+			end
+			if not exists then
+				table.insert(ports, dev)
+				set_or_delete(cursor, 'network', s['.name'], 'ports', ports)
+				added = true
+			end
+		end
+	end)
+
+	-- Fallback for legacy OpenWrt bridge config: config interface 'lan' + option type 'bridge' + option ifname
+	if not handled and cursor:get('network', 'lan', 'type') == 'bridge' then
+		local raw_ifname = cursor:get('network', 'lan', 'ifname')
+		local ports = split_words(raw_ifname)
+		local exists = false
+		for _, p in ipairs(ports) do
+			if p == dev then
+				exists = true
+				break
+			end
+		end
+		if not exists then
+			table.insert(ports, dev)
+			if type(raw_ifname) == 'table' then
+				set_or_delete(cursor, 'network', 'lan', 'ifname', ports)
+			else
+				set_or_delete(cursor, 'network', 'lan', 'ifname', table.concat(ports, ' '))
+			end
+			added = true
+		end
+	end
+
+	return added
+end
+
+local function bridge_remove_port(cursor, dev)
+	if not dev or dev == '' then return end
+	local handled = false
+
+	cursor:foreach('network', 'device', function(s)
+		if s.name == 'br-lan' then
+			handled = true
+			local ports = clean_list(s.ports)
+			local new_ports = {}
+			for _, p in ipairs(ports) do
+				if p ~= dev then
+					table.insert(new_ports, p)
+				end
+			end
+			set_or_delete(cursor, 'network', s['.name'], 'ports', new_ports)
+		end
+	end)
+
+	if not handled and cursor:get('network', 'lan', 'type') == 'bridge' then
+		local raw_ifname = cursor:get('network', 'lan', 'ifname')
+		local ports = split_words(raw_ifname)
+		local new_ports = {}
+		for _, p in ipairs(ports) do
+			if p ~= dev then
+				table.insert(new_ports, p)
+			end
+		end
+		if type(raw_ifname) == 'table' then
+			set_or_delete(cursor, 'network', 'lan', 'ifname', new_ports)
+		else
+			set_or_delete(cursor, 'network', 'lan', 'ifname', table.concat(new_ports, ' '))
+		end
+	end
+end
+
+local function is_effectively_ap(cursor)
+	local lan_proto = cursor:get('network', 'lan', 'proto') or ''
+	local dhcp_ignore = cursor:get('dhcp', 'lan', 'ignore') or '0'
+	local wan_ok = (not section_exists(cursor, 'network', 'wan')) or (cursor:get('network', 'wan', 'disabled') == '1')
+	return (lan_proto == 'dhcp' and dhcp_ignore == '1' and wan_ok)
+end
+
 local methods = {
 	get_status = {
 		call = function()
 			local cursor = uci.cursor()
 			local mode = cursor:get(UCI_CONFIG, 'settings', 'mode') or 'router'
-			
+
 			local lan_proto = cursor:get('network', 'lan', 'proto') or 'static'
 			local lan_ip = ''
 			local lan_mac = ''
@@ -27,18 +193,16 @@ local methods = {
 
 			local conn = ubus.connect()
 			if conn then
-				-- 1. Get real-time LAN IP and MAC
 				local lan_status = conn:call('network.interface.lan', 'status', {})
 				if lan_status and type(lan_status['ipv4-address']) == 'table' and #lan_status['ipv4-address'] > 0 then
 					lan_ip = lan_status['ipv4-address'][1].address or ''
 				end
-				
+
 				local lan_dev = conn:call('network.device', 'status', { name = 'br-lan' })
 				if lan_dev and lan_dev.macaddr then
 					lan_mac = lan_dev.macaddr
 				end
 
-				-- 2. Get current WAN interface status and its physical device MAC
 				local wan_status = conn:call('network.interface.wan', 'status', {})
 				local wan_device_name = wan_status and wan_status.device or ''
 				if wan_device_name ~= '' then
@@ -48,15 +212,14 @@ local methods = {
 					end
 				end
 
-				-- 3. Get current WAN IP
 				if wan_status and type(wan_status['ipv4-address']) == 'table' and #wan_status['ipv4-address'] > 0 then
 					wan_ip = wan_status['ipv4-address'][1].address or ''
 				end
 				conn:close()
 			end
-			
+
 			local probed_ip = trim(fs.readfile(PROBE_FILE) or '')
-			
+
 			return {
 				mode = mode,
 				lan_proto = lan_proto,
@@ -72,10 +235,14 @@ local methods = {
 	probe_ip = {
 		call = function()
 			fs.unlink(PROBE_FILE)
-			-- Run udhcpc on br-lan with a short timeout and our probe script
-			local rc = os.execute('udhcpc -i br-lan -n -q -t 3 -T 2 -s /usr/share/luci-app-ap-switch/dhcp-probe.sh >/dev/null 2>&1')
-			local success = (rc == 0 or rc == true)
+			local lan_ip = get_lan_ipv4()
+			local env_prefix = ''
+			if lan_ip:match('^%d+%.%d+%.%d+%.%d+$') then
+				env_prefix = 'AP_SWITCH_LOCAL_IP=' .. lan_ip .. ' '
+			end
+			local rc = os.execute(env_prefix .. 'udhcpc -i br-lan -n -q -t 3 -T 2 -s /usr/share/luci-app-ap-switch/dhcp-probe.sh >/dev/null 2>&1')
 			local ip = trim(fs.readfile(PROBE_FILE) or '')
+			local success = ((rc == 0 or rc == true) and ip ~= '')
 			return { success = success, ip = ip }
 		end
 	},
@@ -92,64 +259,92 @@ local methods = {
 			end
 
 			local cursor = uci.cursor()
-			local current_mode = cursor:get(UCI_CONFIG, 'settings', 'mode') or 'router'
+			ensure_section(cursor, UCI_CONFIG, 'settings', 'global')
+			ensure_section(cursor, UCI_CONFIG, 'router_state', 'backup')
 
+			local current_mode = cursor:get(UCI_CONFIG, 'settings', 'mode') or 'router'
 			if target_mode == current_mode then
 				return { result = 'Already in target mode' }
 			end
 
 			if target_mode == 'ap' then
-				-- --- Switch to AP Mode (Full Lossless Snapshot) ---
-				
-				-- 1. Identify WAN device
-				local wan_device = cursor:get('network', 'wan', 'device')
-				if not wan_device then
-					wan_device = cursor:get('network', 'wan', 'ifname')
+				-- Guard against state drift: do not overwrite router_state snapshot if already effectively in AP mode
+				if is_effectively_ap(cursor) then
+					cursor:set(UCI_CONFIG, 'settings', 'mode', 'ap')
+					cursor:commit(UCI_CONFIG)
+					return { success = true, result = 'Already in target mode' }
+				end
+
+				-- 1. Identify WAN / WAN6 devices and keys (device vs legacy ifname)
+				local wan_exists = section_exists(cursor, 'network', 'wan')
+				local wan_dev_key = ''
+				local wan_device = ''
+				if wan_exists then
+					local d = trim(cursor:get('network', 'wan', 'device') or '')
+					local i = trim(cursor:get('network', 'wan', 'ifname') or '')
+					if d ~= '' then
+						wan_dev_key = 'device'
+						wan_device = d
+					elseif i ~= '' then
+						wan_dev_key = 'ifname'
+						wan_device = i
+					end
+				end
+
+				local wan6_exists = section_exists(cursor, 'network', 'wan6')
+				local wan6_dev_key = ''
+				local wan6_device = ''
+				if wan6_exists then
+					local d = trim(cursor:get('network', 'wan6', 'device') or '')
+					local i = trim(cursor:get('network', 'wan6', 'ifname') or '')
+					if d ~= '' then
+						wan6_dev_key = 'device'
+						wan6_device = d
+					elseif i ~= '' then
+						wan6_dev_key = 'ifname'
+						wan6_device = i
+					end
 				end
 
 				-- 2. Full Snapshot Backup of Router Mode state
 				local lan_proto = cursor:get('network', 'lan', 'proto') or 'static'
-				local lan_ipaddr = cursor:get('network', 'lan', 'ipaddr') or ''
-				local lan_netmask = cursor:get('network', 'lan', 'netmask') or ''
-				local lan_gateway = cursor:get('network', 'lan', 'gateway') or ''
-				local lan_dns = cursor:get('network', 'lan', 'dns') or {}
+				local lan_ipaddr = cursor:get('network', 'lan', 'ipaddr')
+				local lan_netmask = cursor:get('network', 'lan', 'netmask')
+				local lan_gateway = cursor:get('network', 'lan', 'gateway')
+				local lan_dns = cursor:get('network', 'lan', 'dns')
+				local lan_ip6assign = cursor:get('network', 'lan', 'ip6assign')
 				local dhcp_ignore = cursor:get('dhcp', 'lan', 'ignore') or '0'
-				local wan_disabled = cursor:get('network', 'wan', 'disabled') or '0'
-				local wan6_disabled = cursor:get('network', 'wan6', 'disabled') or '0'
-
-				cursor:set(UCI_CONFIG, 'router_state', 'lan_proto', lan_proto)
-				cursor:set(UCI_CONFIG, 'router_state', 'lan_ipaddr', lan_ipaddr)
-				cursor:set(UCI_CONFIG, 'router_state', 'lan_netmask', lan_netmask)
-				cursor:set(UCI_CONFIG, 'router_state', 'lan_gateway', lan_gateway)
-				cursor:set(UCI_CONFIG, 'router_state', 'lan_dns', lan_dns)
-				cursor:set(UCI_CONFIG, 'router_state', 'dhcp_ignore', dhcp_ignore)
-				cursor:set(UCI_CONFIG, 'router_state', 'wan_device', wan_device or '')
-				cursor:set(UCI_CONFIG, 'router_state', 'wan_disabled', wan_disabled)
-				cursor:set(UCI_CONFIG, 'router_state', 'wan6_disabled', wan6_disabled)
-				cursor:set(UCI_CONFIG, 'settings', 'mode', 'ap')
+				local dhcp_ra = cursor:get('dhcp', 'lan', 'ra')
+				local dhcp_dhcpv6 = cursor:get('dhcp', 'lan', 'dhcpv6')
+				local dhcp_ndp = cursor:get('dhcp', 'lan', 'ndp')
+				local wan_disabled = (wan_exists and cursor:get('network', 'wan', 'disabled')) or '0'
+				local wan_auto = wan_exists and cursor:get('network', 'wan', 'auto') or nil
+				local wan6_disabled = (wan6_exists and cursor:get('network', 'wan6', 'disabled')) or '0'
+				local wan6_auto = wan6_exists and cursor:get('network', 'wan6', 'auto') or nil
 
 				-- 3. Bridge WAN device to LAN
-				if wan_device and wan_device ~= '' then
-					cursor:foreach('network', 'device', function(s)
-						if s.name == 'br-lan' then
-							local ports = s.ports or {}
-							if type(ports) == 'string' then
-								ports = { ports }
-							end
-							local exists = false
-							for _, p in ipairs(ports) do
-								if p == wan_device then
-									exists = true
-									break
-								end
-							end
-							if not exists then
-								table.insert(ports, wan_device)
-								cursor:set('network', s['.name'], 'ports', ports)
-							end
-						end
-					end)
-				end
+				local wan_bridged = bridge_add_port(cursor, wan_device)
+
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_proto', lan_proto)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_ipaddr', lan_ipaddr)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_netmask', lan_netmask)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_gateway', lan_gateway)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_dns', lan_dns)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'lan_ip6assign', lan_ip6assign)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'dhcp_ignore', dhcp_ignore)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'dhcp_ra', dhcp_ra)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'dhcp_dhcpv6', dhcp_dhcpv6)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'dhcp_ndp', dhcp_ndp)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan_device', wan_device)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan_dev_key', wan_dev_key)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan_bridged', wan_bridged and '1' or '0')
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan_disabled', wan_disabled)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan_auto', wan_auto)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_device', wan6_device)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_dev_key', wan6_dev_key)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_disabled', wan6_disabled)
+				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_auto', wan6_auto)
+				cursor:set(UCI_CONFIG, 'settings', 'mode', 'ap')
 
 				-- 4. Set LAN to DHCP client
 				cursor:set('network', 'lan', 'proto', 'dhcp')
@@ -157,87 +352,134 @@ local methods = {
 				cursor:delete('network', 'lan', 'netmask')
 				cursor:delete('network', 'lan', 'gateway')
 				cursor:delete('network', 'lan', 'dns')
+				cursor:delete('network', 'lan', 'ip6assign')
 
-				-- 5. Disable WAN interface
-				cursor:set('network', 'wan', 'disabled', '1')
-				cursor:set('network', 'wan6', 'disabled', '1')
+				-- 5. Unbind device and disable WAN / WAN6 interfaces so physical port belongs solely to br-lan
+				if wan_exists then
+					cursor:delete('network', 'wan', 'device')
+					cursor:delete('network', 'wan', 'ifname')
+					cursor:set('network', 'wan', 'disabled', '1')
+					cursor:set('network', 'wan', 'auto', '0')
+				end
+				if wan6_exists then
+					cursor:delete('network', 'wan6', 'device')
+					cursor:delete('network', 'wan6', 'ifname')
+					cursor:set('network', 'wan6', 'disabled', '1')
+					cursor:set('network', 'wan6', 'auto', '0')
+				end
 
-				-- 6. Disable DHCP Server
-				cursor:set('dhcp', 'lan', 'ignore', '1')
-
+				-- 6. Disable IPv4 DHCP and IPv6 RA/DHCPv6/NDP Server on LAN
+				if section_exists(cursor, 'dhcp', 'lan') then
+					cursor:set('dhcp', 'lan', 'ignore', '1')
+					cursor:set('dhcp', 'lan', 'ra', 'disabled')
+					cursor:set('dhcp', 'lan', 'dhcpv6', 'disabled')
+					cursor:set('dhcp', 'lan', 'ndp', 'disabled')
+				end
 			else
 				-- --- Switch to Router Mode (Lossless State Restoration) ---
-
-				-- 1. Read Snapshot
-				local wan_device = cursor:get(UCI_CONFIG, 'router_state', 'wan_device')
-				local lan_proto = cursor:get(UCI_CONFIG, 'router_state', 'lan_proto') or 'static'
-				local lan_ipaddr = cursor:get(UCI_CONFIG, 'router_state', 'lan_ipaddr') or '192.168.1.1'
-				local lan_netmask = cursor:get(UCI_CONFIG, 'router_state', 'lan_netmask') or ''
-				local lan_gateway = cursor:get(UCI_CONFIG, 'router_state', 'lan_gateway') or ''
-				local lan_dns = cursor:get(UCI_CONFIG, 'router_state', 'lan_dns') or {}
+				local wan_device = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan_device') or '')
+				local wan_dev_key = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan_dev_key') or '')
+				local wan_bridged = cursor:get(UCI_CONFIG, 'router_state', 'wan_bridged')
+				local wan_auto = cursor:get(UCI_CONFIG, 'router_state', 'wan_auto')
+				local wan6_device = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan6_device') or '')
+				local wan6_dev_key = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan6_dev_key') or '')
+				local wan6_auto = cursor:get(UCI_CONFIG, 'router_state', 'wan6_auto')
+				local lan_proto = trim(cursor:get(UCI_CONFIG, 'router_state', 'lan_proto') or '')
+				if lan_proto == '' then lan_proto = 'static' end
+				local lan_ipaddr = cursor:get(UCI_CONFIG, 'router_state', 'lan_ipaddr')
+				local lan_netmask = trim(cursor:get(UCI_CONFIG, 'router_state', 'lan_netmask') or '')
+				local lan_gateway = cursor:get(UCI_CONFIG, 'router_state', 'lan_gateway')
+				local lan_dns = cursor:get(UCI_CONFIG, 'router_state', 'lan_dns')
+				local lan_ip6assign = cursor:get(UCI_CONFIG, 'router_state', 'lan_ip6assign')
 				local dhcp_ignore = cursor:get(UCI_CONFIG, 'router_state', 'dhcp_ignore') or '0'
+				local dhcp_ra = cursor:get(UCI_CONFIG, 'router_state', 'dhcp_ra')
+				local dhcp_dhcpv6 = cursor:get(UCI_CONFIG, 'router_state', 'dhcp_dhcpv6')
+				local dhcp_ndp = cursor:get(UCI_CONFIG, 'router_state', 'dhcp_ndp')
 				local wan_disabled = cursor:get(UCI_CONFIG, 'router_state', 'wan_disabled') or '0'
 				local wan6_disabled = cursor:get(UCI_CONFIG, 'router_state', 'wan6_disabled') or '0'
 
 				cursor:set(UCI_CONFIG, 'settings', 'mode', 'router')
 
-				-- 2. Remove WAN device from LAN bridge
-				if wan_device and wan_device ~= '' then
-					cursor:foreach('network', 'device', function(s)
-						if s.name == 'br-lan' then
-							local ports = s.ports or {}
-							if type(ports) == 'string' then
-								ports = { ports }
-							end
-							local new_ports = {}
-							for _, p in ipairs(ports) do
-								if p ~= wan_device then
-									table.insert(new_ports, p)
-								end
-							end
-							cursor:set('network', s['.name'], 'ports', new_ports)
-						end
-					end)
+				-- 2. Remove WAN device from LAN bridge (default to true for backward compatibility with older snapshots)
+				if wan_device ~= '' and wan_bridged ~= '0' then
+					bridge_remove_port(cursor, wan_device)
 				end
 
-				-- 3. Restore LAN settings accurately without hardcoding
+				-- 3. Restore LAN settings
 				cursor:set('network', 'lan', 'proto', lan_proto)
-				if lan_ipaddr and lan_ipaddr ~= '' then cursor:set('network', 'lan', 'ipaddr', lan_ipaddr) end
-				if lan_netmask and lan_netmask ~= '' then cursor:set('network', 'lan', 'netmask', lan_netmask) end
-				if lan_gateway and lan_gateway ~= '' then cursor:set('network', 'lan', 'gateway', lan_gateway) end
-				if type(lan_dns) == 'table' and #lan_dns > 0 then
-					cursor:set('network', 'lan', 'dns', lan_dns)
-				elseif type(lan_dns) == 'string' and lan_dns ~= '' then
-					cursor:set('network', 'lan', 'dns', lan_dns)
+				if lan_proto == 'static' then
+					local ip_is_empty = (lan_ipaddr == nil) or (type(lan_ipaddr) == 'string' and trim(lan_ipaddr) == '') or (type(lan_ipaddr) == 'table' and #clean_list(lan_ipaddr) == 0)
+					if ip_is_empty then
+						lan_ipaddr = '192.168.1.1'
+					end
+					set_or_delete(cursor, 'network', 'lan', 'ipaddr', lan_ipaddr)
+
+					local is_cidr = (type(lan_ipaddr) == 'string' and lan_ipaddr:find('/', 1, true) ~= nil)
+					if lan_netmask == '' and not is_cidr and type(lan_ipaddr) == 'string' then
+						lan_netmask = '255.255.255.0'
+					end
+					set_or_delete(cursor, 'network', 'lan', 'netmask', lan_netmask)
+					set_or_delete(cursor, 'network', 'lan', 'gateway', lan_gateway)
+					set_or_delete(cursor, 'network', 'lan', 'dns', lan_dns)
+				else
+					cursor:delete('network', 'lan', 'ipaddr')
+					cursor:delete('network', 'lan', 'netmask')
+					cursor:delete('network', 'lan', 'gateway')
+					set_or_delete(cursor, 'network', 'lan', 'dns', lan_dns)
+				end
+				set_or_delete(cursor, 'network', 'lan', 'ip6assign', lan_ip6assign)
+
+				-- 4. Restore WAN / WAN6 devices and states
+				if section_exists(cursor, 'network', 'wan') then
+					if wan_device ~= '' then
+						local existing = trim(cursor:get('network', 'wan', 'device') or cursor:get('network', 'wan', 'ifname') or '')
+						if wan_dev_key ~= '' or existing == '' then
+							local key = (wan_dev_key == 'ifname') and 'ifname' or 'device'
+							cursor:set('network', 'wan', key, wan_device)
+						end
+					end
+					if wan_disabled == '1' then
+						cursor:set('network', 'wan', 'disabled', '1')
+					else
+						cursor:delete('network', 'wan', 'disabled')
+					end
+					set_or_delete(cursor, 'network', 'wan', 'auto', wan_auto)
+				end
+				if section_exists(cursor, 'network', 'wan6') then
+					if wan6_device ~= '' then
+						local existing = trim(cursor:get('network', 'wan6', 'device') or cursor:get('network', 'wan6', 'ifname') or '')
+						if wan6_dev_key ~= '' or existing == '' then
+							local key = (wan6_dev_key == 'ifname') and 'ifname' or 'device'
+							cursor:set('network', 'wan6', key, wan6_device)
+						end
+					end
+					if wan6_disabled == '1' then
+						cursor:set('network', 'wan6', 'disabled', '1')
+					else
+						cursor:delete('network', 'wan6', 'disabled')
+					end
+					set_or_delete(cursor, 'network', 'wan6', 'auto', wan6_auto)
 				end
 
-				-- 4. Restore WAN / WAN6 states
-				if wan_disabled == '1' then
-					cursor:set('network', 'wan', 'disabled', '1')
-				else
-					cursor:delete('network', 'wan', 'disabled')
-				end
-				if wan6_disabled == '1' then
-					cursor:set('network', 'wan6', 'disabled', '1')
-				else
-					cursor:delete('network', 'wan6', 'disabled')
-				end
-
-				-- 5. Restore DHCP Server state
-				if dhcp_ignore == '1' then
-					cursor:set('dhcp', 'lan', 'ignore', '1')
-				else
-					cursor:delete('dhcp', 'lan', 'ignore')
+				-- 5. Restore DHCP / IPv6 Server states
+				if section_exists(cursor, 'dhcp', 'lan') then
+					if dhcp_ignore == '1' then
+						cursor:set('dhcp', 'lan', 'ignore', '1')
+					else
+						cursor:delete('dhcp', 'lan', 'ignore')
+					end
+					set_or_delete(cursor, 'dhcp', 'lan', 'ra', dhcp_ra)
+					set_or_delete(cursor, 'dhcp', 'lan', 'dhcpv6', dhcp_dhcpv6)
+					set_or_delete(cursor, 'dhcp', 'lan', 'ndp', dhcp_ndp)
 				end
 			end
 
-			cursor:commit('ap-switch')
+			cursor:commit(UCI_CONFIG)
 			cursor:commit('network')
 			cursor:commit('dhcp')
 
-			-- Apply changes in background
-			os.execute('/etc/init.d/network restart &')
-			os.execute('/etc/init.d/dnsmasq restart &')
+			-- Apply changes sequentially in background after response is sent, with stdio detached
+			os.execute('(sleep 2; /etc/init.d/network restart; /etc/init.d/dnsmasq restart; [ -x /etc/init.d/odhcpd ] && /etc/init.d/odhcpd restart) </dev/null >/dev/null 2>&1 &')
 
 			return { success = true, result = 'success' }
 		end
