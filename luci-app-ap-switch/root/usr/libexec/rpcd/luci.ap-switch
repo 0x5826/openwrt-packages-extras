@@ -344,6 +344,7 @@ local methods = {
 				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_dev_key', wan6_dev_key)
 				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_disabled', wan6_disabled)
 				set_or_delete(cursor, UCI_CONFIG, 'router_state', 'wan6_auto', wan6_auto)
+				cursor:set(UCI_CONFIG, 'router_state', 'snapshot_version', '2')
 				cursor:set(UCI_CONFIG, 'settings', 'mode', 'ap')
 
 				-- 4. Set LAN to DHCP client
@@ -377,6 +378,7 @@ local methods = {
 				end
 			else
 				-- --- Switch to Router Mode (Lossless State Restoration) ---
+				local is_v2 = (cursor:get(UCI_CONFIG, 'router_state', 'snapshot_version') == '2')
 				local wan_device = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan_device') or '')
 				local wan_dev_key = trim(cursor:get(UCI_CONFIG, 'router_state', 'wan_dev_key') or '')
 				local wan_bridged = cursor:get(UCI_CONFIG, 'router_state', 'wan_bridged')
@@ -427,7 +429,9 @@ local methods = {
 					cursor:delete('network', 'lan', 'gateway')
 					set_or_delete(cursor, 'network', 'lan', 'dns', lan_dns)
 				end
-				set_or_delete(cursor, 'network', 'lan', 'ip6assign', lan_ip6assign)
+				if is_v2 then
+					set_or_delete(cursor, 'network', 'lan', 'ip6assign', lan_ip6assign)
+				end
 
 				-- 4. Restore WAN / WAN6 devices and states
 				if section_exists(cursor, 'network', 'wan') then
@@ -443,7 +447,9 @@ local methods = {
 					else
 						cursor:delete('network', 'wan', 'disabled')
 					end
-					set_or_delete(cursor, 'network', 'wan', 'auto', wan_auto)
+					if is_v2 then
+						set_or_delete(cursor, 'network', 'wan', 'auto', wan_auto)
+					end
 				end
 				if section_exists(cursor, 'network', 'wan6') then
 					if wan6_device ~= '' then
@@ -458,7 +464,9 @@ local methods = {
 					else
 						cursor:delete('network', 'wan6', 'disabled')
 					end
-					set_or_delete(cursor, 'network', 'wan6', 'auto', wan6_auto)
+					if is_v2 then
+						set_or_delete(cursor, 'network', 'wan6', 'auto', wan6_auto)
+					end
 				end
 
 				-- 5. Restore DHCP / IPv6 Server states
@@ -468,9 +476,11 @@ local methods = {
 					else
 						cursor:delete('dhcp', 'lan', 'ignore')
 					end
-					set_or_delete(cursor, 'dhcp', 'lan', 'ra', dhcp_ra)
-					set_or_delete(cursor, 'dhcp', 'lan', 'dhcpv6', dhcp_dhcpv6)
-					set_or_delete(cursor, 'dhcp', 'lan', 'ndp', dhcp_ndp)
+					if is_v2 then
+						set_or_delete(cursor, 'dhcp', 'lan', 'ra', dhcp_ra)
+						set_or_delete(cursor, 'dhcp', 'lan', 'dhcpv6', dhcp_dhcpv6)
+						set_or_delete(cursor, 'dhcp', 'lan', 'ndp', dhcp_ndp)
+					end
 				end
 			end
 
