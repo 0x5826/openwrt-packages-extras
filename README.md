@@ -23,7 +23,7 @@
 | `frpc-next` | `0.72.0` | `fatedier/frp` | 高性能反向代理内网穿透客户端 |
 | `lucky` | `3.5.0` | `gdy666/lucky` | 集成端口转发、DDNS、反向代理、WOL 等功能的综合网络工具 |
 | `shadowsocks-rust-next` | `1.25.0` | `shadowsocks/shadowsocks-rust` | Rust 版 Shadowsocks 代理套件（提供 `ssserver` 与 `sslocal`） |
-| `tailscale-next` | `1.104.7` | `tailscale/tailscale` | 基于 WireGuard 的零配置虚拟组网守护进程与客户端 |
+| `tailscale-next` | `1.106.4` | `tailscale/tailscale` | 基于 WireGuard 的零配置虚拟组网守护进程与客户端 |
 | `linkback` | `1.0.0` | 自研 C 守护进程 | 多 WAN 链路健康探测（Ping/DNS/TCP）与动态路由跃点故障切换守护进程 |
 
 ### 2. LuCI 管理界面插件
