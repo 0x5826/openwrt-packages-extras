@@ -20,7 +20,7 @@
 | :--- | :--- | :--- | :--- |
 | `cloudflared-next` | `2026.12.0` | `cloudflare/cloudflared` | Cloudflare Tunnel 官方预编译客户端 |
 | `easytier-next` | `2.6.4` | `EasyTier/EasyTier` | 去中心化 Mesh VPN 客户端（支持 WireGuard 与 Web 控制台） |
-| `frpc-next` | `0.72.0` | `fatedier/frp` | 高性能反向代理内网穿透客户端 |
+| `frpc-next` | `0.72.1` | `fatedier/frp` | 高性能反向代理内网穿透客户端 |
 | `lucky` | `3.5.0` | `gdy666/lucky` | 集成端口转发、DDNS、反向代理、WOL 等功能的综合网络工具 |
 | `shadowsocks-rust-next` | `1.25.0` | `shadowsocks/shadowsocks-rust` | Rust 版 Shadowsocks 代理套件（提供 `ssserver` 与 `sslocal`） |
 | `tailscale-next` | `1.106.4` | `tailscale/tailscale` | 基于 WireGuard 的零配置虚拟组网守护进程与客户端 |
