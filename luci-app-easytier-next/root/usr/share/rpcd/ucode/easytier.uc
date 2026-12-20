@@ -277,20 +277,63 @@ function fetch_topology(rpc_port, route_map) {
 	return { nodes: [] };
 }
 
+function ipv4_to_subnet(ip_str, mask) {
+	let m = +mask;
+	if (m < 1 || m > 32) return '';
+	let parts = split(ip_str, '.');
+	if (length(parts) != 4) return '';
+	let ip_int = ((+parts[0] & 255) << 24) | ((+parts[1] & 255) << 16) | ((+parts[2] & 255) << 8) | (+parts[3] & 255);
+	let mask_int = (m == 32) ? 0xFFFFFFFF : ((0xFFFFFFFF << (32 - m)) & 0xFFFFFFFF);
+	let net = ip_int & mask_int;
+	return ((net >> 24) & 255) + '.' + ((net >> 16) & 255) + '.' + ((net >> 8) & 255) + '.' + (net & 255) + '/' + m;
+}
+
+function get_subroutes_from_ubus(dev_name) {
+	let subnets = [];
+	let seen = {};
+	let u = connect();
+	if (!u) return subnets;
+	let net_data = u.call('network.interface', 'dump');
+	u.disconnect();
+
+	if (net_data && net_data.interface && length(net_data.interface) > 0) {
+		for (let i = 0; i < length(net_data.interface); i++) {
+			let iface = net_data.interface[i];
+			if (iface.interface == 'loopback' || iface.interface == 'easytier' || iface.device == dev_name || iface.l3_device == dev_name) continue;
+			if (iface['ipv4-address'] && length(iface['ipv4-address']) > 0) {
+				for (let j = 0; j < length(iface['ipv4-address']); j++) {
+					let addr = iface['ipv4-address'][j];
+					if (addr.address && addr.mask) {
+						let subnet = ipv4_to_subnet(addr.address, addr.mask);
+						if (subnet != '' && !seen[subnet]) {
+							seen[subnet] = true;
+							push(subnets, subnet);
+						}
+					}
+				}
+			}
+		}
+	}
+	return subnets;
+}
+
 function stop_unmanaged_pid(pid) {
 	if (!pid || !match('' + pid, /^[0-9]+$/)) return;
-	exec('kill -TERM ' + pid + ' 2>/dev/null; i=0; while [ $i -lt 10 ]; do kill -0 ' + pid + ' 2>/dev/null || break; sleep 0.2; i=$((i+1)); done; kill -0 ' + pid + ' 2>/dev/null && kill -KILL ' + pid + ' 2>/dev/null');
+	exec('kill -TERM ' + pid + ' 2>/dev/null; for i in 1 2; do kill -0 ' + pid + ' 2>/dev/null || break; sleep 1; done; kill -0 ' + pid + ' 2>/dev/null && kill -KILL ' + pid + ' 2>/dev/null');
 }
 
 const methods = {};
 
 methods.get_dashboard = {
-	args: { include_topology: true },
+	args: { include_topology: true, include_subroutes: true },
 	call: function(req) {
 		let include_topology = !!(req.args && req.args.include_topology);
+		let include_subroutes = !!(req.args && req.args.include_subroutes);
 		let states = get_all_service_states();
 		let installed = access('/usr/bin/easytier-core') ? true : false;
 		let web_installed = access('/usr/bin/easytier-web') ? true : false;
+		let cfg = (include_subroutes || states.core.running) ? get_settings() : null;
+		let subroutes = include_subroutes ? get_subroutes_from_ubus(cfg.dev_name) : null;
 
 		if (!states.core.running || !access('/usr/bin/easytier-cli')) {
 			return {
@@ -300,11 +343,11 @@ methods.get_dashboard = {
 				web: states.web,
 				peers: [],
 				raw: '',
-				topology: include_topology ? { nodes: [] } : null
+				topology: include_topology ? { nodes: [] } : null,
+				subroutes: subroutes
 			};
 		}
 
-		let cfg = get_settings();
 		let route_map = get_route_info_map(cfg.rpc_port);
 		let peers_res = fetch_peers(cfg.rpc_port, route_map);
 		let topo_res = include_topology ? fetch_topology(cfg.rpc_port, route_map) : null;
@@ -316,7 +359,8 @@ methods.get_dashboard = {
 			web: states.web,
 			peers: peers_res.peers,
 			raw: peers_res.raw,
-			topology: topo_res
+			topology: topo_res,
+			subroutes: subroutes
 		};
 	}
 };
@@ -436,44 +480,7 @@ methods.get_subroutes = {
 
 			// 3. 终极兜底：通过原生 ubus 调用 network.interface dump 提取各接口 IPv4 直连子网
 			if (length(subnets) == 0) {
-				let u = connect();
-				let net_data = null;
-				if (u) {
-					net_data = u.call('network.interface', 'dump');
-					u.disconnect();
-				}
-				if (net_data && net_data.interface && length(net_data.interface) > 0) {
-					for (let i = 0; i < length(net_data.interface); i++) {
-						let iface = net_data.interface[i];
-						if (iface.interface == 'loopback' || iface.interface == 'easytier' || iface.device == dev_name || iface.l3_device == dev_name) continue;
-						if (iface['ipv4-address'] && length(iface['ipv4-address']) > 0) {
-							for (let j = 0; j < length(iface['ipv4-address']); j++) {
-								let addr = iface['ipv4-address'][j];
-								let ip_str = addr.address;
-								let mask = addr.mask;
-								if (ip_str && mask) {
-									let parts = split(ip_str, '.');
-									if (length(parts) == 4) {
-										let subnet = '';
-										if (mask == 24) {
-											subnet = parts[0] + '.' + parts[1] + '.' + parts[2] + '.0/24';
-										} else if (mask == 16) {
-											subnet = parts[0] + '.' + parts[1] + '.0.0/16';
-										} else if (mask == 8) {
-											subnet = parts[0] + '.0.0.0/8';
-										} else {
-											subnet = ip_str + '/' + mask;
-										}
-										if (subnet != '' && !seen[subnet]) {
-											seen[subnet] = true;
-											push(subnets, subnet);
-										}
-									}
-								}
-							}
-						}
-					}
-				}
+				subnets = get_subroutes_from_ubus(dev_name);
 			}
 
 			return { routes: subnets };

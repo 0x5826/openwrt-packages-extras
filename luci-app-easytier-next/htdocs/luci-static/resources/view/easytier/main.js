@@ -5,12 +5,11 @@
 'require rpc';
 'require ui';
 'require poll';
-'require dom';
 
 const callGetDashboard = rpc.declare({
 	object: 'easytier',
 	method: 'get_dashboard',
-	params: ['include_topology'],
+	params: ['include_topology', 'include_subroutes'],
 	expect: { }
 });
 
@@ -23,12 +22,6 @@ const callGetLogs = rpc.declare({
 const callClearLogs = rpc.declare({
 	object: 'easytier',
 	method: 'clear_logs'
-});
-
-const callGetSubroutes = rpc.declare({
-	object: 'easytier',
-	method: 'get_subroutes',
-	expect: { routes: [] }
 });
 
 const callServiceAction = rpc.declare({
@@ -54,9 +47,10 @@ function handleServiceRestart() {
 
 function createActionBtn(label, btnClass, onClick) {
 	return E('button', {
+		'type': 'button',
 		'class': 'btn cbi-button ' + btnClass,
 		'style': 'margin-left: 10px; padding: 2px 10px; font-size: 12px; vertical-align: middle;',
-		'click': onClick
+		'click': ui.createHandlerFn(null, onClick)
 	}, label);
 }
 
@@ -134,7 +128,8 @@ function renderWebStatus(stateObj, webInstalled) {
 				'class': 'btn cbi-button cbi-button-action',
 				'style': 'margin-left: 10px; padding: 2px 10px; font-size: 12px; vertical-align: middle;',
 				'href': url,
-				'target': '_blank'
+				'target': '_blank',
+				'rel': 'noopener noreferrer'
 			}, _('Open Console'))
 		);
 	}
@@ -1768,7 +1763,7 @@ function renderTopologySvg(topoData, peerData) {
 return view.extend({
 	load: function() {
 		return Promise.all([
-			L.resolveDefault(callGetDashboard(false), {}),
+			L.resolveDefault(callGetDashboard(false, true), {}),
 			uci.load('easytier')
 		]);
 	},
@@ -1777,6 +1772,7 @@ return view.extend({
 		const dash = data[0] || {};
 		const status = dash;
 		const peerData = { peers: dash.peers || [], raw: dash.raw || '' };
+		const subroutes = Array.isArray(dash.subroutes) ? dash.subroutes : [];
 
 		let activeTab = 'general';
 		let topologyLoaded = false;
@@ -1817,7 +1813,7 @@ return view.extend({
 			if (showLoading && display) {
 				display.replaceChildren(E('em', {}, _('Collecting data ...')));
 			}
-			return callGetDashboard(true).then(function(res) {
+			return callGetDashboard(true, false).then(function(res) {
 				updateDashboardDom(res || {}, true);
 				if (display && (!res || !res.topology)) {
 					display.replaceChildren(E('em', {}, _('No topology data available.')));
@@ -1851,7 +1847,7 @@ return view.extend({
 
 		refreshDashboardHook = function() {
 			const isTopo = (activeTab === 'topology');
-			return L.resolveDefault(callGetDashboard(isTopo), {}).then(function(res) {
+			return L.resolveDefault(callGetDashboard(isTopo, false), {}).then(function(res) {
 				updateDashboardDom(res || {}, isTopo);
 			});
 		};
@@ -1868,7 +1864,7 @@ return view.extend({
 				if (document.hidden) return;
 				const isTopoActive = (activeTab === 'topology');
 				const wantTopo = isTopoActive && !topologyDragCtx.activeNodeId && !topologyDragCtx.isCanvasDragging;
-				return L.resolveDefault(callGetDashboard(wantTopo), {}).then(function(curDash) {
+				return L.resolveDefault(callGetDashboard(wantTopo, false), {}).then(function(curDash) {
 					updateDashboardDom(curDash || {}, wantTopo);
 				});
 			}, 5);
@@ -1890,18 +1886,19 @@ return view.extend({
 					E('div', { 'style': 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;' }, [
 						E('h3', { 'style': 'margin: 0;' }, _('Connected Peer Nodes')),
 						E('button', {
+							'type': 'button',
 							'class': 'btn cbi-button cbi-button-action',
-							'click': function(ev) {
+							'click': ui.createHandlerFn(this, function(ev) {
 								const peersContainer = document.getElementById('easytier_peers_display');
 								if (peersContainer) {
 									peersContainer.replaceChildren(E('em', {}, _('Collecting data ...')));
 								}
-								return callGetDashboard(false).then(function(res) {
+								return callGetDashboard(false, false).then(function(res) {
 									updateDashboardDom(res || {}, false);
 								}).catch(function(err) {
 									ui.addTimeLimitedNotification(null, [ E('p', {}, _('Failed to load peers: %s').format(err.message || err)) ], 5000, 'error');
 								});
-							}
+							})
 						}, _('Refresh'))
 					]),
 					E('div', { 'id': 'easytier_peers_display' }, renderPeersTable(peerData))
@@ -1937,7 +1934,7 @@ return view.extend({
 					changed = true;
 				}
 			});
-			if (changed && window.ui && typeof ui.updateTabs === 'function') {
+			if (changed && ui && typeof ui.updateTabs === 'function') {
 				ui.updateTabs(null, node);
 			}
 		}
@@ -2006,12 +2003,17 @@ return view.extend({
 		o.retain = true;
 		o.depends('etcmd', 'etcmd');
 
-		const proxyNetworksOpt = s.taboption('general', form.DynamicList, 'proxy_networks', _('Proxy Networks'),
+		o = s.taboption('general', form.DynamicList, 'proxy_networks', _('Proxy Networks'),
 			_('Subnet CIDRs to proxy and announce through this node (Corresponding flag: -n, --proxy-networks). Select from the detected local subnets below or enter custom CIDRs.')
 		);
-		proxyNetworksOpt.rmempty = true;
-		proxyNetworksOpt.retain = true;
-		proxyNetworksOpt.depends('etcmd', 'etcmd');
+		if (subroutes.length > 0) {
+			subroutes.forEach(function(subnet) {
+				o.value(subnet, subnet);
+			});
+		}
+		o.rmempty = true;
+		o.retain = true;
+		o.depends('etcmd', 'etcmd');
 
 		o = s.taboption('general', form.Flag, 'enable_exit_node', _('Enable Exit Node'),
 			_('Allow other peers in the network to route their Internet traffic through this node (Corresponding flag: --enable-exit-node).')
@@ -2212,10 +2214,11 @@ return view.extend({
 				E('label', { 'class': 'cbi-value-title' }, _('Topology Actions')),
 				E('div', { 'class': 'cbi-value-field' }, [
 					E('button', {
+						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action',
-						'click': function(ev) {
+						'click': ui.createHandlerFn(this, function(ev) {
 							return loadTopologyNow(true);
-						}
+						})
 					}, _('Refresh Topology'))
 				])
 			]);
@@ -2235,22 +2238,24 @@ return view.extend({
 				E('label', { 'class': 'cbi-value-title' }, _('Log Actions')),
 				E('div', { 'class': 'cbi-value-field' }, [
 					E('button', {
+						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action',
-						'click': function(ev) {
+						'click': ui.createHandlerFn(this, function(ev) {
 							return loadLogsNow(true);
-						}
+						})
 					}, _('Refresh Logs')),
 					' ',
 					E('button', {
+						'type': 'button',
 						'class': 'btn cbi-button cbi-button-reset',
-						'click': function(ev) {
+						'click': ui.createHandlerFn(this, function(ev) {
 							return callClearLogs().then(function() {
 								const display = document.getElementById('easytier_logs_display');
 								if (display) {
 									display.replaceChildren(E('em', {}, _('Logs cleared.')));
 								}
 							});
-						}
+						})
 					}, _('Clear Logs'))
 				])
 			]);
@@ -2265,8 +2270,8 @@ return view.extend({
 
 		return map.render().then(function(node) {
 			const cleanFn = function() { cleanHiddenErrors(node); };
-			document.addEventListener('dependency-update', cleanFn);
-			document.addEventListener('cbi-tab-active', function(ev) {
+			node.addEventListener('dependency-update', cleanFn);
+			node.addEventListener('cbi-tab-active', function(ev) {
 				cleanFn();
 				const tabName = (ev && ev.detail && ev.detail.tab) ? String(ev.detail.tab) : '';
 				if (tabName) {
@@ -2276,20 +2281,6 @@ return view.extend({
 					loadTopologyNow(true);
 				} else if (activeTab === 'logs' && !logsLoaded) {
 					loadLogsNow(true);
-				}
-			});
-
-			// 异步加载本地直连子网建议，避免阻塞首屏渲染
-			L.resolveDefault(callGetSubroutes(), { routes: [] }).then(function(subroutesData) {
-				const routes = (subroutesData && Array.isArray(subroutesData.routes)) ? subroutesData.routes : (Array.isArray(subroutesData) ? subroutesData : []);
-				if (!routes.length) return;
-				const uiEl = proxyNetworksOpt.getUIElement('settings');
-				if (uiEl && typeof uiEl.addChoices === 'function') {
-					const labels = {};
-					routes.forEach(function(subnet) {
-						labels[subnet] = subnet;
-					});
-					uiEl.addChoices(routes, labels);
 				}
 			});
 

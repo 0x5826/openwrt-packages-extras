@@ -12,10 +12,7 @@
 					"get_subroutes"
 				]
 			},
-			"uci": [ "easytier" ],
-			"file": {
-				"/etc/easytier/config.toml": [ "read" ]
-			}
+			"uci": [ "easytier" ]
 		},
 		"write": {
 			"ubus": {
@@ -24,10 +21,7 @@
 					"service_action"
 				]
 			},
-			"uci": [ "easytier" ],
-			"file": {
-				"/etc/easytier/config.toml": [ "write" ]
-			}
+			"uci": [ "easytier" ]
 		}
 	}
 }
