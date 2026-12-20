@@ -7,8 +7,8 @@ PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=Dante <dante@seckv.com>
 
-LUCI_TITLE:=LuCI support for frp client (v0.68.x/v0.69.x+)
-LUCI_DEPENDS:=+frpc-next +curl
+LUCI_TITLE:=LuCI support for frp client (frpc-next)
+LUCI_DEPENDS:=+frpc-next +curl +luci-base +ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci
 LUCI_PKGARCH:=all
 
 define Package/$(PKG_NAME)/postinst
