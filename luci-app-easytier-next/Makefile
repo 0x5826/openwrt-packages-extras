@@ -21,6 +21,11 @@ define Package/luci-app-easytier-next/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
 	chmod 0755 /etc/init.d/easytier /etc/hotplug.d/iface/99-easytier-routes 2>/dev/null || true
+	uci -q get ucitrack.@easytier[0] >/dev/null || {
+		uci add ucitrack easytier >/dev/null
+		uci set ucitrack.@easytier[-1].init='easytier'
+		uci commit ucitrack
+	}
 	/etc/init.d/rpcd restart 2>/dev/null || true
 }
 exit 0

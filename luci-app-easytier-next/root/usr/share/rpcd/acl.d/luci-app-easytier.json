@@ -4,14 +4,12 @@
 		"read": {
 			"ubus": {
 				"easytier": [
+					"get_dashboard",
 					"get_status",
 					"get_peers",
 					"get_topology",
-					"get_config",
 					"get_logs",
-					"get_subroutes",
-					"get_web_status",
-					"get_version_info"
+					"get_subroutes"
 				]
 			},
 			"uci": [ "easytier" ],
@@ -22,11 +20,8 @@
 		"write": {
 			"ubus": {
 				"easytier": [
-					"set_config",
 					"clear_logs",
-					"service_action",
-					"toggle_service",
-					"reset_web_db"
+					"service_action"
 				]
 			},
 			"uci": [ "easytier" ],

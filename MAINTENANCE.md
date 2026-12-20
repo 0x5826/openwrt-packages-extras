@@ -9,8 +9,11 @@
 | 包名 | 上游项目名称 | 源码托管地址 |
 | :--- | :--- | :--- |
 | `cloudflared-next` | cloudflared | `cloudflare/cloudflared` |
+| `easytier-next` | EasyTier | `EasyTier/EasyTier` |
 | `frpc-next` | frp | `fatedier/frp` |
+| `lucky` | lucky | `gdy666/lucky` |
 | `shadowsocks-rust-next` | shadowsocks-rust | `shadowsocks/shadowsocks-rust` |
+| `tailscale-next` | tailscale | `tailscale/tailscale` |
 
 ---
 
