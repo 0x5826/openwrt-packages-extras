@@ -18,7 +18,7 @@ const callGetLogs = rpc.declare({
 	object: 'luci.flowproxy',
 	method: 'get_logs',
 	params: ['lines'],
-	expect: { logs: [] }
+	expect: { }
 });
 
 const callClearLogs = rpc.declare({
@@ -29,13 +29,13 @@ const callClearLogs = rpc.declare({
 const callGenerateNftConfig = rpc.declare({
 	object: 'luci.flowproxy',
 	method: 'generate_nft_config',
-	expect: { config: '' }
+	expect: { }
 });
 
 const callGetRuntimeConfig = rpc.declare({
 	object: 'luci.flowproxy',
 	method: 'get_runtime_config',
-	expect: { runtime: '' }
+	expect: { }
 });
 
 const callRestartService = rpc.declare({
@@ -47,7 +47,7 @@ const callGetChnrouteInfo = rpc.declare({
 	object: 'luci.flowproxy',
 	method: 'get_chnroute_info',
 	params: ['path'],
-	expect: { exists: false, lines: 0 }
+	expect: { }
 });
 
 const callUpdateChnroute = rpc.declare({

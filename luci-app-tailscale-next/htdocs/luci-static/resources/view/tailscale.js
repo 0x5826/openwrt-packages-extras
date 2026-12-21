@@ -10,8 +10,8 @@ const callGetStatus = rpc.declare({ object: 'tailscale', method: 'get_status', e
 const callGetSettings = rpc.declare({ object: 'tailscale', method: 'get_settings', expect: { } });
 const callDoLogin = rpc.declare({ object: 'tailscale', method: 'do_login', params: ['form_data'] });
 const callDoLogout = rpc.declare({ object: 'tailscale', method: 'do_logout' });
-const callGetSubroutes = rpc.declare({ object: 'tailscale', method: 'get_subroutes', expect: { routes: [] } });
-const callGetLogs = rpc.declare({ object: 'tailscale', method: 'get_logs', expect: { logs: [] } });
+const callGetSubroutes = rpc.declare({ object: 'tailscale', method: 'get_subroutes', expect: { } });
+const callGetLogs = rpc.declare({ object: 'tailscale', method: 'get_logs', expect: { } });
 const callReloadSettings = rpc.declare({ object: 'tailscale', method: 'reload_settings' });
 const callRestart = rpc.declare({ object: 'tailscale', method: 'restart' });
 
