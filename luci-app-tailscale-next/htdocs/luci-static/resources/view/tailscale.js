@@ -741,12 +741,26 @@ return view.extend({
 		};
 
 		return map.render().then(function(node) {
-			node.addEventListener('cbi-tab-active', function(ev) {
-				const tabName = (ev && ev.detail && ev.detail.tab) ? String(ev.detail.tab) : '';
+			const handleTabActivated = function(tabName) {
 				if (tabName === 'logs' && !logsLoaded) {
+					logsLoaded = true;
 					loadLogsNow();
 				}
+			};
+
+			// LuCI ui.js 派发的 cbi-tab-active 默认 bubbles=false，必须使用捕获阶段监听
+			node.addEventListener('cbi-tab-active', function(ev) {
+				const tabName = (ev && ev.detail && ev.detail.tab) ? String(ev.detail.tab) : '';
+				if (tabName) handleTabActivated(tabName);
+			}, true);
+
+			window.requestAnimationFrame(function() {
+				node.querySelectorAll('[data-tab][data-tab-active="true"]').forEach(function(pane) {
+					const tabName = pane.getAttribute('data-tab');
+					if (tabName) handleTabActivated(tabName);
+				});
 			});
+
 			return node;
 		});
 	},

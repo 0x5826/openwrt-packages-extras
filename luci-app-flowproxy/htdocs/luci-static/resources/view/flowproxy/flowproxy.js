@@ -213,7 +213,8 @@ return view.extend({
 
 	refreshLogs: function(forceBottom) {
 		return L.resolveDefault(callGetLogs(500), { logs: [] }).then(L.bind(function(data) {
-			const logEl = document.getElementById('log-content');
+			const root = this._rootNode || document;
+			const logEl = root.querySelector('#log-content');
 			if (logEl) {
 				const isNearBottom = forceBottom || this._logsFirstLoad || ((logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) <= 40);
 				const logs = (data && Array.isArray(data.logs)) ? data.logs : [];
@@ -226,32 +227,37 @@ return view.extend({
 	},
 
 	loadGeneratedPreview: function() {
-		const el = document.getElementById('gen-code');
+		const root = this._rootNode || document;
+		const el = root.querySelector('#gen-code');
 		if (el) dom.content(el, E('em', {}, _('loading...')));
-		return L.resolveDefault(callGenerateNftConfig(), { config: '' }).then(function(res) {
-			const target = document.getElementById('gen-code');
+		return L.resolveDefault(callGenerateNftConfig(), { config: '' }).then(L.bind(function(res) {
+			const target = (this._rootNode || document).querySelector('#gen-code');
 			if (target)
 				dom.content(target, renderHighlightedNft(res ? res.config : ''));
-		});
+		}, this));
 	},
 
 	loadRuntimePreview: function() {
-		const el = document.getElementById('run-code');
+		const root = this._rootNode || document;
+		const el = root.querySelector('#run-code');
 		if (el) dom.content(el, E('em', {}, _('loading...')));
-		return L.resolveDefault(callGetRuntimeConfig(), { runtime: '' }).then(function(res) {
-			const target = document.getElementById('run-code');
+		return L.resolveDefault(callGetRuntimeConfig(), { runtime: '' }).then(L.bind(function(res) {
+			const target = (this._rootNode || document).querySelector('#run-code');
 			if (target)
 				dom.content(target, renderHighlightedNft(res ? res.runtime : ''));
-		});
+		}, this));
 	},
 
 	loadChnrouteCount: function(path) {
-		const cn = document.getElementById('line-count-status');
+		const root = this._rootNode || document;
+		const cn = root.querySelector('#line-count-status');
 		if (!cn) return Promise.resolve();
 		const targetPath = path || uci.get('flowproxy', 'chnroute_dst_ip_v4', 'file_path') || '/usr/share/flowproxy/chnroute.txt';
-		return L.resolveDefault(callGetChnrouteInfo(targetPath), { exists: false, lines: 0 }).then(function(res) {
-			dom.content(cn, (res && res.exists) ? [ _('(%d lines)').format(res.lines || 0) ] : [ _('(n/a)') ]);
-		});
+		return L.resolveDefault(callGetChnrouteInfo(targetPath), { exists: false, lines: 0 }).then(L.bind(function(res) {
+			const target = (this._rootNode || document).querySelector('#line-count-status');
+			if (target)
+				dom.content(target, (res && res.exists) ? [ _('(%d lines)').format(res.lines || 0) ] : [ _('(n/a)') ]);
+		}, this));
 	},
 
 	handleRestart: function() {
@@ -865,8 +871,7 @@ return view.extend({
 			this._rootNode = node;
 			this.applyStatusDom(status, node);
 
-			node.addEventListener('cbi-tab-active', L.bind(function(ev) {
-				const tabName = (ev && ev.detail && ev.detail.tab) ? String(ev.detail.tab) : '';
+			const handleTabActivated = L.bind(function(tabName) {
 				if (tabName === 'lists' && !listsLoaded) {
 					listsLoaded = true;
 					this.loadChnrouteCount();
@@ -878,7 +883,21 @@ return view.extend({
 					logsLoaded = true;
 					this.refreshLogs(true);
 				}
-			}, this));
+			}, this);
+
+			// LuCI ui.js 派发的 cbi-tab-active 默认 bubbles=false，必须使用捕获阶段监听
+			node.addEventListener('cbi-tab-active', function(ev) {
+				const tabName = (ev && ev.detail && ev.detail.tab) ? String(ev.detail.tab) : '';
+				if (tabName) handleTabActivated(tabName);
+			}, true);
+
+			// 兼容刷新页面后从 session 自动恢复到非首页 Tab 的初始渲染
+			window.requestAnimationFrame(function() {
+				node.querySelectorAll('[data-tab][data-tab-active="true"]').forEach(function(pane) {
+					const tabName = pane.getAttribute('data-tab');
+					if (tabName) handleTabActivated(tabName);
+				});
+			});
 
 			poll.add(L.bind(function() {
 				if (!document.body.contains(node)) return false;
