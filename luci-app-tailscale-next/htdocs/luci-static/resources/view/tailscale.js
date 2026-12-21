@@ -562,31 +562,38 @@ return view.extend({
 
 		let lastStatus = status.status || null;
 		let logsLoaded = false;
+		let rootNode = null;
+
+		function queryEl(id) {
+			return (rootNode || document).querySelector('#' + id);
+		}
 
 		function applyStatusDom(res) {
-			const viewNode = document.getElementById('service_status_display');
+			const viewNode = queryEl('service_status_display');
 			if (viewNode) {
 				viewNode.replaceChildren(renderStatus(res));
 			}
-			const devicesView = document.getElementById('tailscale_devices_display');
+			const devicesView = queryEl('tailscale_devices_display');
 			if (devicesView) {
 				devicesView.replaceChildren(renderDevices(res));
 			}
 		}
 
 		function loadLogsNow() {
-			const display = document.getElementById('tailscale_logs_display');
+			const display = queryEl('tailscale_logs_display');
 			if (display) {
 				display.replaceChildren(E('em', {}, _('Collecting data ...')));
 			}
 			return callGetLogs().then(function(res) {
-				if (display) {
-					display.replaceChildren(renderLogs(res));
+				const target = queryEl('tailscale_logs_display');
+				if (target) {
+					target.replaceChildren(renderLogs(res));
 				}
 				logsLoaded = true;
 			}).catch(function(err) {
-				if (display) {
-					display.replaceChildren(E('em', {}, _('Failed to load logs: %s').format(err.message || _('Unknown error'))));
+				const target = queryEl('tailscale_logs_display');
+				if (target) {
+					target.replaceChildren(E('em', {}, _('Failed to load logs: %s').format(err.message || _('Unknown error'))));
 				}
 			});
 		}
@@ -741,6 +748,7 @@ return view.extend({
 		};
 
 		return map.render().then(function(node) {
+			rootNode = node;
 			const handleTabActivated = function(tabName) {
 				if (tabName === 'logs' && !logsLoaded) {
 					logsLoaded = true;
