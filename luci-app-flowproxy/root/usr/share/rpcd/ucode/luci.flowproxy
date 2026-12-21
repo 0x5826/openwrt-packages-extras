@@ -284,7 +284,7 @@ const methods = {
 			if (!target)
 				return { success: false, error: 'Invalid target path (must be under /usr/share/flowproxy/ or /tmp/flowproxy/)' };
 
-			if (url == '' || !match(url, /^https?:\/\/[^\s'"<>]+$/))
+			if (url == '' || !match(url, /^https?:\/\/[^ \t\r\n'"<>]+$/))
 				return { success: false, error: 'Invalid download URL' };
 
 			let tmp_file = next_tmp_path('chnroute_dl', '.tmp');
