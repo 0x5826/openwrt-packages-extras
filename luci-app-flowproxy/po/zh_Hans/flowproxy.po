@@ -292,9 +292,6 @@ msgstr "劫持局域网 53 端口 DNS"
 msgid "IPv6 Handling"
 msgstr "IPv6 流量过滤"
 
-msgid "Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded."
-msgstr "避免双栈环境直连 IPv6 绕过 IPv4 分流导致访问卡顿；停止或故障降级时自动恢复原配置。"
-
 msgid "Do not modify IPv6"
 msgstr "不干预 IPv6"
 
@@ -302,13 +299,10 @@ msgid "Filter AAAA DNS responses"
 msgstr "过滤 AAAA 解析记录"
 
 msgid "Reject public IPv6 forwarding and filter AAAA"
-msgstr "拒绝公网 IPv6 转发并过滤 AAAA"
+msgstr "拒绝转发IPv6公网流量并过滤AAAA请求"
 
 msgid "Probe proxy DNS service"
 msgstr "探测DNS服务"
-
-msgid "Verify UDP DNS availability on the configured proxy DNS port in addition to ARP/Ping to detect proxy process crashes."
-msgstr "在 ARP 或 Ping 探测基础上通过所配 DNS 端口探测 UDP 可用性，用于识别代理进程异常退出。"
 
 msgid "Enable scheduled update"
 msgstr "启用定时自动更新"

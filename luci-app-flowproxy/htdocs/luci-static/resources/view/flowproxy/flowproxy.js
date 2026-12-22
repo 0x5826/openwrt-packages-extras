@@ -406,31 +406,23 @@ return view.extend({
 		o.rmempty = false;
 		o.depends('monitor_enabled', '1');
 
-		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'),
-			_('Verify UDP DNS availability on the configured proxy DNS port in addition to ARP/Ping to detect proxy process crashes.'));
+		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'));
 		o.default = '0';
 		o.rmempty = false;
 		o.depends('monitor_enabled', '1');
 
-		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'),
-			_('Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded.'));
+		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'));
 		o.value('ignore', _('Do not modify IPv6'));
 		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
 		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
 		o.default = 'ignore';
 		o.rmempty = false;
 
-		o = s.taboption('settings', form.ListValue, 'interface', _('Proxy server interface'));
-		o.value('auto', _('Auto detect'));
-		devices.forEach(function(d) { o.value(d.getName(), d.getName()); });
-		o.default = 'auto';
-		o.rmempty = false;
-
 		m.save = function() {
 			const enabled = s.formvalue('global', 'enabled') || uci.get('flowproxy', 'global', 'enabled');
 			if (enabled === '1') {
 				const ipVal = s.formvalue('global', 'proxy_server_ip_addr') || uci.get('flowproxy', 'global', 'proxy_server_ip_addr');
-				const ifaceVal = s.formvalue('global', 'interface') || uci.get('flowproxy', 'global', 'interface') || 'auto';
+				const ifaceVal = uci.get('flowproxy', 'global', 'interface') || 'auto';
 
 				if (ipVal) {
 					const ipInCidr = function(ipStr, cidrStr) {

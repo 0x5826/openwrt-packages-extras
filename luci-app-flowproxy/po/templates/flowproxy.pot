@@ -292,9 +292,6 @@ msgstr ""
 msgid "IPv6 Handling"
 msgstr ""
 
-msgid "Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded."
-msgstr ""
-
 msgid "Do not modify IPv6"
 msgstr ""
 
@@ -305,9 +302,6 @@ msgid "Reject public IPv6 forwarding and filter AAAA"
 msgstr ""
 
 msgid "Probe proxy DNS service"
-msgstr ""
-
-msgid "Verify UDP DNS availability on the configured proxy DNS port in addition to ARP/Ping to detect proxy process crashes."
 msgstr ""
 
 msgid "Enable scheduled update"
