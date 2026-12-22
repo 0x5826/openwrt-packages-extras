@@ -33,38 +33,10 @@ is_valid_ifname() {
 	esac
 }
 
-# 构建入站接口过滤条件：
-# - 显式配置 lan_interfaces 时，仅放行这些入站接口
-# - 留空时自动排除 lo 与所有 WAN 物理/L3 接口，避免公网入站/回包误打标
+# 构建入站接口过滤条件：自动排除 lo 与所有 WAN 物理/L3 接口，避免公网入站与回包误打标
 build_iif_guard() {
-	local custom_ifs=$(uci -q get "$CONFIG.global.lan_interfaces")
-	local list="" item dev count=0
-
-	if [ -n "$custom_ifs" ]; then
-		for item in $custom_ifs; do
-			is_valid_ifname "$item" || continue
-			case " $list " in
-				*" $item "*) continue ;;
-			esac
-			list="${list:+$list }$item"
-			count=$((count + 1))
-		done
-		if [ "$count" -eq 1 ]; then
-			echo "iifname != \"$list\" return"
-			return
-		elif [ "$count" -gt 1 ]; then
-			local formatted=""
-			for item in $list; do
-				formatted="${formatted:+$formatted, }\"$item\""
-			done
-			echo "iifname != { $formatted } return"
-			return
-		fi
-	fi
-
-	# 自动排除 lo + WAN 接口设备
 	local excl="lo"
-	local wan_nets="" net phys_dev l3_dev
+	local wan_nets="" net phys_dev l3_dev item dev count=0
 
 	# 从 firewall 的 wan 区域收集所有网络名
 	local zidx=0 zname znet
@@ -94,7 +66,6 @@ build_iif_guard() {
 		done
 	done
 
-	count=0
 	local formatted=""
 	for item in $excl; do
 		formatted="${formatted:+$formatted, }\"$item\""
@@ -308,7 +279,6 @@ done
 
 TCP_ENABLED=$(uci -q get "$CONFIG.global.tcp_enabled"); TCP_ENABLED="${TCP_ENABLED:-1}"
 UDP_ENABLED=$(uci -q get "$CONFIG.global.udp_enabled"); UDP_ENABLED="${UDP_ENABLED:-1}"
-DEFAULT_ACTION=$(uci -q get "$CONFIG.global.default_action"); DEFAULT_ACTION="${DEFAULT_ACTION:-proxy}"
 TRAFFIC_MARK=$(uci -q get "$CONFIG.global.traffic_mark"); TRAFFIC_MARK="${TRAFFIC_MARK:-0x666}"
 PROXY_SERVER_IP_ADDR=$(uci -q get "$CONFIG.global.proxy_server_ip_addr")
 DNS_PROXY_ENABLED=$(uci -q get "$CONFIG.global.dns_proxy_enabled"); DNS_PROXY_ENABLED="${DNS_PROXY_ENABLED:-0}"
@@ -332,9 +302,7 @@ EOF
 		echo "        ip protocol tcp tcp dport 53 return" >> "$OUTPUT_FILE"
 	fi
 	for s in $SECTIONS_TCP; do process_rule "$s" "tcp" >> "$OUTPUT_FILE"; done
-	if [ "$DEFAULT_ACTION" != "direct" ]; then
-		echo "        ip protocol tcp counter meta mark set $TRAFFIC_MARK" >> "$OUTPUT_FILE"
-	fi
+	echo "        ip protocol tcp counter meta mark set $TRAFFIC_MARK" >> "$OUTPUT_FILE"
 	echo "    }" >> "$OUTPUT_FILE"
 fi
 
@@ -352,9 +320,7 @@ EOF
 		echo "        ip protocol udp udp dport 53 return" >> "$OUTPUT_FILE"
 	fi
 	for s in $SECTIONS_UDP; do process_rule "$s" "udp" >> "$OUTPUT_FILE"; done
-	if [ "$DEFAULT_ACTION" != "direct" ]; then
-		echo "        ip protocol udp counter meta mark set $TRAFFIC_MARK" >> "$OUTPUT_FILE"
-	fi
+	echo "        ip protocol udp counter meta mark set $TRAFFIC_MARK" >> "$OUTPUT_FILE"
 	echo "    }" >> "$OUTPUT_FILE"
 fi
 

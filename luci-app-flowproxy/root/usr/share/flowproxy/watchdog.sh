@@ -1,5 +1,5 @@
 #!/bin/sh
-# FlowProxy sidecar watchdog daemon (ARP/Ping + optional TCP/DNS probe & route/nft self-healing)
+# FlowProxy sidecar watchdog daemon (ARP/Ping + optional UDP DNS probe & route/nft self-healing)
 
 . /usr/share/flowproxy/common.sh
 
@@ -56,13 +56,13 @@ probe_iface=$(resolve_proxy_iface "" "$proxy_ip")
 interval=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_interval")" 5 2)
 fail_threshold=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_fail_threshold")" 3 1)
 recover_threshold=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_recover_threshold")" 2 1)
-tcp_port=$(uci -q get "$UCI_CONFIG.global.monitor_tcp_port")
 dns_check=$(uci -q get "$UCI_CONFIG.global.monitor_dns_check" || echo 0)
+dns_port=$(uci -q get "$UCI_CONFIG.global.proxy_server_dns_port" || echo 53)
 
 [ -z "$proxy_ip" ] && exit 0
 
 echo "$$" > "$WD_PID_FILE"
-log_msg info "Watchdog started (target=$proxy_ip, iface=$probe_iface, interval=${interval}s, fail=$fail_threshold, recover=$recover_threshold, tcp_port=${tcp_port:-off}, dns_check=$dns_check)"
+log_msg info "Watchdog started (target=$proxy_ip, iface=$probe_iface, interval=${interval}s, fail=$fail_threshold, recover=$recover_threshold, dns_check=$dns_check, dns_port=$dns_port)"
 
 # 启动阶段已由 init 完成首次状态建立，进入常规周期轮询
 interruptible_sleep "$interval" || exit 0

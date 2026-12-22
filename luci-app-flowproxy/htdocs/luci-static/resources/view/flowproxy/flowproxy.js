@@ -155,9 +155,6 @@ return view.extend({
 				content.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
 				content.push(' (' + ip + ':');
 				content.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ chains.join('+') || '-' ]));
-				if (status.default_action === 'direct') {
-					content.push(' / ' + _('whitelist mode'));
-				}
 				content.push(') ');
 				content.push(E('button', {
 					'type': 'button',
@@ -349,60 +346,44 @@ return view.extend({
 			return E('div', { 'id': 'watchdog-status', 'style': 'display:inline-block;' }, '-');
 		};
 
-		s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy')).rmempty = false;
-
-		o = s.taboption('settings', form.ListValue, 'default_action', _('Default Traffic Action'),
-			_('Global mode proxies unmatched traffic; whitelist mode sends unmatched traffic direct and only proxies rules with proxy action.'));
-		o.value('proxy', _('Proxy unmatched traffic'));
-		o.value('direct', _('Direct unmatched traffic'));
-		o.default = 'proxy';
-		o.rmempty = false;
-
 		o = s.taboption('settings', form.Value, 'proxy_server_ip_addr', _('Proxy server IP address'));
 		o.datatype = 'ip4addr';
 		o.rmempty = true;
 		o.placeholder = '192.168.1.254';
 
-		o = s.taboption('settings', form.ListValue, 'interface', _('Proxy server interface'));
-		o.value('auto', _('Auto detect'));
-		devices.forEach(function(d) { o.value(d.getName(), d.getName()); });
-		o.default = 'auto';
-		o.rmempty = false;
-
-		o = s.taboption('settings', form.DynamicList, 'lan_interfaces', _('Inbound LAN interfaces'),
-			_('Leave empty to automatically exclude loopback and WAN interfaces. Specify interfaces to restrict traffic matching strictly to them.'));
-		devices.forEach(function(d) {
-			const name = d.getName();
-			if (name && name !== 'lo') o.value(name, name);
-		});
-		o.rmempty = true;
-
-		// DNS 与 IPv6 协同
-		o = s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server'),
-			_('Switch local dnsmasq upstream server to the proxy server and back up original settings for automatic restore on stop or failover.'));
-		o.rmempty = false;
-
 		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
 		o.datatype = 'port';
 		o.default = '53';
 		o.rmempty = false;
-		o.depends('dns_proxy_enabled', '1');
+		o.render = function() {
+			return form.Value.prototype.render.apply(this, arguments).then(function(node) {
+				const input = node.querySelector('input');
+				if (input && input.parentNode) {
+					const hijackEnabled = (uci.get('flowproxy', 'global', 'dns_hijack') === '1');
+					const hijackWrap = E('label', {
+						'style': 'display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; font-weight: normal; cursor: pointer; vertical-align: middle;'
+					}, [
+						E('input', {
+							'type': 'checkbox',
+							'id': 'flowproxy-dns-hijack',
+							'style': 'margin: 0; cursor: pointer;',
+							'checked': hijackEnabled ? 'checked' : null,
+							'change': function(ev) {
+								uci.set('flowproxy', 'global', 'dns_hijack', ev.target.checked ? '1' : '0');
+							}
+						}),
+						E('span', {}, _('Hijack LAN DNS port 53'))
+					]);
+					input.parentNode.appendChild(hijackWrap);
+				}
+				return node;
+			});
+		};
 
-		o = s.taboption('settings', form.Flag, 'dns_hijack', _('Hijack LAN DNS port 53'),
-			_('Redirect TCP and UDP port 53 requests from LAN devices to local dnsmasq, excluding traffic from the proxy server itself.'));
-		o.default = '0';
-		o.rmempty = false;
-		o.depends('dns_proxy_enabled', '1');
+		s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy')).rmempty = false;
 
-		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'),
-			_('Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded.'));
-		o.value('ignore', _('Do not modify IPv6'));
-		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
-		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
-		o.default = 'ignore';
-		o.rmempty = false;
+		s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server')).rmempty = false;
 
-		// 旁路由健康监控
 		o = s.taboption('settings', form.Flag, 'monitor_enabled', _('Enable proxy server monitoring'));
 		o.default = '0';
 		o.rmempty = false;
@@ -425,23 +406,24 @@ return view.extend({
 		o.rmempty = false;
 		o.depends('monitor_enabled', '1');
 
-		o = s.taboption('settings', form.Value, 'monitor_tcp_port', _('TCP health check port'),
-			_('Optional. Verify a TCP port on the proxy server in addition to ARP/Ping to detect proxy process crashes.'));
-		o.datatype = 'port';
-		o.rmempty = true;
-		o.placeholder = '7890';
-		o.depends('monitor_enabled', '1');
-
 		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'),
-			_('Verify the proxy DNS port is responsive in addition to ARP/Ping.'));
+			_('Verify UDP DNS availability on the configured proxy DNS port in addition to ARP/Ping to detect proxy process crashes.'));
 		o.default = '0';
 		o.rmempty = false;
-		o.depends({ monitor_enabled: '1', dns_proxy_enabled: '1' });
+		o.depends('monitor_enabled', '1');
 
-		// 内核转发兼容性与路由参数
-		o = s.taboption('settings', form.Flag, 'disable_icmp_redirect', _('Disable ICMP redirects on proxy interface'),
-			_('Disable kernel ICMP send_redirects on the LAN interface to prevent clients from bypassing router policy rules.'));
-		o.default = '1';
+		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'),
+			_('Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded.'));
+		o.value('ignore', _('Do not modify IPv6'));
+		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
+		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
+		o.default = 'ignore';
+		o.rmempty = false;
+
+		o = s.taboption('settings', form.ListValue, 'interface', _('Proxy server interface'));
+		o.value('auto', _('Auto detect'));
+		devices.forEach(function(d) { o.value(d.getName(), d.getName()); });
+		o.default = 'auto';
 		o.rmempty = false;
 
 		m.save = function() {

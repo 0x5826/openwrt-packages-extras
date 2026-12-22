@@ -283,37 +283,10 @@ msgstr ""
 msgid "running - degraded direct fallback"
 msgstr ""
 
-msgid "whitelist mode"
-msgstr ""
-
 msgid "port 53 hijack"
 msgstr ""
 
-msgid "Switch local dnsmasq upstream server to the proxy server and back up original settings for automatic restore on stop or failover."
-msgstr ""
-
-msgid "Default Traffic Action"
-msgstr ""
-
-msgid "Global mode proxies unmatched traffic; whitelist mode sends unmatched traffic direct and only proxies rules with proxy action."
-msgstr ""
-
-msgid "Proxy unmatched traffic"
-msgstr ""
-
-msgid "Direct unmatched traffic"
-msgstr ""
-
-msgid "Inbound LAN interfaces"
-msgstr ""
-
-msgid "Leave empty to automatically exclude loopback and WAN interfaces. Specify interfaces to restrict traffic matching strictly to them."
-msgstr ""
-
 msgid "Hijack LAN DNS port 53"
-msgstr ""
-
-msgid "Redirect TCP and UDP port 53 requests from LAN devices to local dnsmasq, excluding traffic from the proxy server itself."
 msgstr ""
 
 msgid "IPv6 Handling"
@@ -331,22 +304,10 @@ msgstr ""
 msgid "Reject public IPv6 forwarding and filter AAAA"
 msgstr ""
 
-msgid "TCP health check port"
-msgstr ""
-
-msgid "Optional. Verify a TCP port on the proxy server in addition to ARP/Ping to detect proxy process crashes."
-msgstr ""
-
 msgid "Probe proxy DNS service"
 msgstr ""
 
-msgid "Verify the proxy DNS port is responsive in addition to ARP/Ping."
-msgstr ""
-
-msgid "Disable ICMP redirects on proxy interface"
-msgstr ""
-
-msgid "Disable kernel ICMP send_redirects on the LAN interface to prevent clients from bypassing router policy rules."
+msgid "Verify UDP DNS availability on the configured proxy DNS port in addition to ARP/Ping to detect proxy process crashes."
 msgstr ""
 
 msgid "Enable scheduled update"

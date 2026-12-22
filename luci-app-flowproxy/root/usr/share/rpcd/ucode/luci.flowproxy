@@ -187,7 +187,6 @@ const methods = {
 				ipv6_block_active: nft_flags.ipv6_block ? 1 : 0,
 				watchdog_running: watchdog_running ? 1 : 0,
 				enabled: int(uci_cursor.get(UCI_CONFIG, 'global', 'enabled') || '0'),
-				default_action: uci_cursor.get(UCI_CONFIG, 'global', 'default_action') || 'proxy',
 				ipv6_mode: uci_cursor.get(UCI_CONFIG, 'global', 'ipv6_mode') || 'ignore',
 				monitor_enabled: monitor_enabled,
 				monitor_interval: int(uci_cursor.get(UCI_CONFIG, 'global', 'monitor_interval') || '5'),

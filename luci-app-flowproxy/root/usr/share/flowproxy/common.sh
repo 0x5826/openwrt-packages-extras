@@ -309,16 +309,41 @@ restore_sysctl_tuning() {
 	return 0
 }
 
+_is_wan_iface() {
+	local dev="$1"
+	[ -z "$dev" ] && return 1
+	[ -f /lib/functions/network.sh ] && . /lib/functions/network.sh
+	local zidx=0 zname znet wan_nets="" net l3_dev phys_dev
+	while uci -q get "firewall.@zone[$zidx]" >/dev/null 2>&1; do
+		zname=$(uci -q get "firewall.@zone[$zidx].name")
+		if [ "$zname" = "wan" ]; then
+			znet=$(uci -q get "firewall.@zone[$zidx].network")
+			wan_nets="${wan_nets:+$wan_nets }$znet"
+		fi
+		zidx=$((zidx + 1))
+	done
+	[ -z "$wan_nets" ] && wan_nets="wan wan6"
+	for net in $wan_nets; do
+		l3_dev=""
+		phys_dev=""
+		if type network_get_device >/dev/null 2>&1; then
+			network_get_device l3_dev "$net" 2>/dev/null
+			network_get_physdev phys_dev "$net" 2>/dev/null
+		fi
+		[ "$dev" = "$l3_dev" ] || [ "$dev" = "$phys_dev" ] && return 0
+	done
+	return 1
+}
+
 apply_sysctl_tuning() {
-	local disable_redir=$(uci -q get "$UCI_CONFIG.global.disable_icmp_redirect"); disable_redir="${disable_redir:-1}"
-	if [ "$disable_redir" != "1" ]; then
+	local proxy_ip=$(uci -q get "$UCI_CONFIG.global.proxy_server_ip_addr")
+	local iface=$(resolve_proxy_iface "" "$proxy_ip")
+
+	# 仅对 LAN 同网段二层接口关闭 send_redirects；WAN 口跨网段转发无需改动
+	if ! iface_supports_arp "$iface" || _is_wan_iface "$iface"; then
 		restore_sysctl_tuning
 		return 0
 	fi
-
-	local proxy_ip=$(uci -q get "$UCI_CONFIG.global.proxy_server_ip_addr")
-	local iface=$(resolve_proxy_iface "" "$proxy_ip")
-	iface_supports_arp "$iface" || return 0
 
 	local dev_proc="/proc/sys/net/ipv4/conf/${iface}/send_redirects"
 	local all_proc="/proc/sys/net/ipv4/conf/all/send_redirects"
@@ -360,70 +385,6 @@ _run_probe_cmd() {
 	fi
 }
 
-_has_established_tcp() {
-	local ip="$1"
-	local port="$2"
-	[ -r /proc/net/tcp ] || return 1
-	local o1 o2 o3 o4
-	IFS='.' read -r o1 o2 o3 o4 << EOF
-$ip
-EOF
-	[ -n "$o4" ] || return 1
-	local le_hex be_hex
-	le_hex=$(printf '%02X%02X%02X%02X:%04X' "$o4" "$o3" "$o2" "$o1" "$port" 2>/dev/null) || return 1
-	be_hex=$(printf '%02X%02X%02X%02X:%04X' "$o1" "$o2" "$o3" "$o4" "$port" 2>/dev/null) || return 1
-	awk -v le="$le_hex" -v be="$be_hex" 'NR > 1 && ($3 == le || $3 == be) && $4 == "01" { found=1; exit } END { exit !found }' /proc/net/tcp
-}
-
-check_proxy_tcp() {
-	local ip="$1"
-	local port="$2"
-	case "$port" in
-		''|*[!0-9]*) return 0 ;;
-	esac
-	[ "$port" -lt 1 ] || [ "$port" -gt 65535 ] && return 0
-	command -v nc >/dev/null 2>&1 || return 0
-	[ "${STOP_REQUESTED:-0}" -eq 1 ] && return 1
-
-	# 兼容精简 BusyBox nc（无 -z 参数）：
-	# 1. 对端拒绝或收到 FIN 立即关闭时直接取 nc 退出码；
-	# 2. 对端握手成功但不主动关闭半开连接时，通过 /proc/net/tcp 确认 ESTABLISHED(01) 立即判定存活。
-	nc "$ip" "$port" </dev/null >/dev/null 2>&1 &
-	local nc_pid=$!
-	[ -n "${MY_GEN:-}" ] && SLEEP_PID="$nc_pid"
-
-	local i=0
-	while [ "$i" -lt 10 ]; do
-		if [ "${STOP_REQUESTED:-0}" -eq 1 ]; then
-			kill -TERM "$nc_pid" 2>/dev/null
-			wait "$nc_pid" 2>/dev/null
-			[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
-			return 1
-		fi
-		if ! kill -0 "$nc_pid" 2>/dev/null; then
-			wait "$nc_pid" 2>/dev/null
-			local rc=$?
-			[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
-			return $rc
-		fi
-		if _has_established_tcp "$ip" "$port"; then
-			kill -TERM "$nc_pid" 2>/dev/null
-			wait "$nc_pid" 2>/dev/null
-			[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
-			return 0
-		fi
-		usleep 200000 2>/dev/null || { sleep 1; i=$((i + 4)); }
-		i=$((i + 1))
-	done
-
-	local established=1
-	_has_established_tcp "$ip" "$port" && established=0
-	kill -TERM "$nc_pid" 2>/dev/null
-	wait "$nc_pid" 2>/dev/null
-	[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
-	return $established
-}
-
 check_proxy_dns() {
 	local ip="$1"
 	local port="$2"
@@ -431,42 +392,40 @@ check_proxy_dns() {
 		''|*[!0-9]*) port=53 ;;
 	esac
 	[ "$port" -lt 1 ] || [ "$port" -gt 65535 ] && port=53
+	command -v nslookup >/dev/null 2>&1 || return 0
 
-	# 标准 53 端口优先使用 nslookup（收到任意 DNS 响应即判定服务存活，避免因域名无记录误报）
-	if [ "$port" = "53" ] && command -v nslookup >/dev/null 2>&1; then
-		local out_file="/tmp/flowproxy/dns_probe_$$.tmp"
-		[ "${STOP_REQUESTED:-0}" -eq 1 ] && return 1
-		nslookup localhost "$ip" >"$out_file" 2>&1 &
-		local cmd_pid=$!
-		(
-			trap 'kill "$spid" 2>/dev/null; exit' TERM INT
-			sleep 2 &
-			spid=$!
-			wait "$spid" 2>/dev/null
-			kill -TERM "$cmd_pid" 2>/dev/null
-			sleep 1 &
-			spid=$!
-			wait "$spid" 2>/dev/null
-			kill -KILL "$cmd_pid" 2>/dev/null
-		) &
-		local timer_pid=$!
-		[ -n "${MY_GEN:-}" ] && SLEEP_PID="$cmd_pid"
-		wait "$cmd_pid" 2>/dev/null
-		[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
-		kill -TERM "$timer_pid" 2>/dev/null
-		wait "$timer_pid" 2>/dev/null
+	# 使用 OpenWrt nslookup -port 探测旁路由指定 DNS 端口的 UDP 可用性
+	mkdir -p /tmp/flowproxy
+	local out_file="/tmp/flowproxy/dns_probe_$$.tmp"
+	[ "${STOP_REQUESTED:-0}" -eq 1 ] && return 1
 
-		local alive=1
-		if [ -s "$out_file" ] && grep -q "Server:" "$out_file" && ! grep -qiE "timed out|refused|no servers could be reached" "$out_file"; then
-			alive=0
-		fi
-		rm -f "$out_file"
-		[ "${STOP_REQUESTED:-0}" -eq 1 ] && return 1
-		return $alive
+	nslookup -port="$port" localhost "$ip" >"$out_file" 2>&1 &
+	local cmd_pid=$!
+	(
+		trap 'kill "$spid" 2>/dev/null; exit' TERM INT
+		sleep 2 &
+		spid=$!
+		wait "$spid" 2>/dev/null
+		kill -TERM "$cmd_pid" 2>/dev/null
+		sleep 1 &
+		spid=$!
+		wait "$spid" 2>/dev/null
+		kill -KILL "$cmd_pid" 2>/dev/null
+	) &
+	local timer_pid=$!
+	[ -n "${MY_GEN:-}" ] && SLEEP_PID="$cmd_pid"
+	wait "$cmd_pid" 2>/dev/null
+	[ -n "${MY_GEN:-}" ] && SLEEP_PID=""
+	kill -TERM "$timer_pid" 2>/dev/null
+	wait "$timer_pid" 2>/dev/null
+
+	local alive=1
+	if [ -s "$out_file" ] && grep -q "Server:" "$out_file" && ! grep -qiE "timed out|refused|no servers could be reached" "$out_file"; then
+		alive=0
 	fi
-
-	# 非 53 端口（如 5353/1053）使用 TCP 连通性探测（主流代理 DNS 均同时监听 UDP/TCP）
-	check_proxy_tcp "$ip" "$port"
+	rm -f "$out_file"
+	[ "${STOP_REQUESTED:-0}" -eq 1 ] && return 1
+	return $alive
 }
 
 check_proxy_alive() {
@@ -494,22 +453,12 @@ check_proxy_alive() {
 		fi
 	fi
 
-	# 2. 可选应用层 TCP 代理端口探测（防宿主机在线但代理进程崩溃）
-	local tcp_port=$(uci -q get "$UCI_CONFIG.global.monitor_tcp_port")
-	if [ -n "$tcp_port" ]; then
-		if ! check_proxy_tcp "$ip" "$tcp_port"; then
-			log_msg debug "Watchdog: TCP port $tcp_port probe failed on $ip"
-			return 1
-		fi
-	fi
-
-	# 3. 可选旁路由 DNS 服务探测（仅在启用 DNS 转发且开启 DNS 探测时生效）
-	local dns_proxy=$(uci -q get "$UCI_CONFIG.global.dns_proxy_enabled")
+	# 2. 可选旁路由 UDP DNS 服务探测（使用 proxy_server_dns_port，用于识别代理进程异常退出）
 	local dns_check=$(uci -q get "$UCI_CONFIG.global.monitor_dns_check")
-	if [ "${dns_proxy:-0}" = "1" ] && [ "${dns_check:-0}" = "1" ]; then
+	if [ "${dns_check:-0}" = "1" ]; then
 		local dns_port=$(uci -q get "$UCI_CONFIG.global.proxy_server_dns_port"); dns_port="${dns_port:-53}"
 		if ! check_proxy_dns "$ip" "$dns_port"; then
-			log_msg debug "Watchdog: DNS port $dns_port probe failed on $ip"
+			log_msg debug "Watchdog: UDP DNS port $dns_port probe failed on $ip"
 			return 1
 		fi
 	fi
