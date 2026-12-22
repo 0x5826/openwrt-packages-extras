@@ -53,7 +53,8 @@ const callGetChnrouteInfo = rpc.declare({
 const callUpdateChnroute = rpc.declare({
 	object: 'luci.flowproxy',
 	method: 'update_chnroute',
-	params: ['url', 'path']
+	params: ['url', 'path'],
+	expect: { }
 });
 
 function copyTextToClipboard(text) {
@@ -87,7 +88,7 @@ function renderHighlightedNft(text) {
 		return frag;
 	}
 
-	const tokenRex = /(#[^\n]*)|(\b(?:table|chain|set|elements|type)\b)|(\b(?:ip6?|tcp|udp|ether|meta)\b)|(\b(?:saddr|daddr|sport|dport|mark)\b)|(\b(?:return|accept|drop|reject|counter)\b)|(@[\w_]+)|([{}])/g;
+	const tokenRex = /(#[^\n]*)|(\b(?:table|chain|set|elements|type|flags|interval|auto-merge)\b)|(\b(?:ip6?|tcp|udp|ether|meta|th|ct|icmpv6)\b)|(\b(?:saddr|daddr|sport|dport|mark|iifname|state)\b)|(\b(?:return|accept|drop|reject|redirect|counter)\b)|(@[\w_]+)|([{}])/g;
 	let lastIndex = 0;
 	let m;
 
@@ -154,6 +155,9 @@ return view.extend({
 				content.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
 				content.push(' (' + ip + ':');
 				content.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ chains.join('+') || '-' ]));
+				if (status.default_action === 'direct') {
+					content.push(' / ' + _('whitelist mode'));
+				}
 				content.push(') ');
 				content.push(E('button', {
 					'type': 'button',
@@ -176,6 +180,9 @@ return view.extend({
 				dcontent.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
 				dcontent.push(' (' + dip + ':');
 				dcontent.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ port ]));
+				if (status.dns_hijack_active == 1) {
+					dcontent.push(' + ' + _('port 53 hijack'));
+				}
 				dcontent.push(')');
 			} else {
 				dcontent.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('stopped') ]));
@@ -201,6 +208,21 @@ return view.extend({
 				wcontent.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('not running') ]));
 			}
 			dom.content(wdEl, wcontent);
+		}
+
+		const offloadEl = container.querySelector('#offload-status');
+		if (offloadEl) {
+			const ocontent = [];
+			if (status.offload_detected != 1) {
+				ocontent.push(E('span', { 'style': 'color: #888;' }, [ _('not enabled') ]));
+			} else if (status.offload_bypass_active == 1) {
+				ocontent.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('bypass active') ]));
+			} else if (isRunning && !isDegraded) {
+				ocontent.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ _('detected, bypass inactive') ]));
+			} else {
+				ocontent.push(E('span', { 'style': 'color: #888;' }, [ _('detected') ]));
+			}
+			dom.content(offloadEl, ocontent);
 		}
 	},
 
@@ -342,8 +364,63 @@ return view.extend({
 			return E('div', { 'id': 'watchdog-status', 'style': 'display:inline-block;' }, '-');
 		};
 
+		o = s.taboption('settings', form.DummyValue, '_offload_status', _('Flow Offloading'));
+		o.renderWidget = function() {
+			return E('div', { 'id': 'offload-status', 'style': 'display:inline-block;' }, '-');
+		};
+
 		s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy')).rmempty = false;
+
+		o = s.taboption('settings', form.ListValue, 'default_action', _('Default Traffic Action'),
+			_('Global mode proxies unmatched traffic; whitelist mode sends unmatched traffic direct and only proxies rules with proxy action.'));
+		o.value('proxy', _('Proxy unmatched traffic'));
+		o.value('direct', _('Direct unmatched traffic'));
+		o.default = 'proxy';
+		o.rmempty = false;
+
+		o = s.taboption('settings', form.Value, 'proxy_server_ip_addr', _('Proxy server IP address'));
+		o.datatype = 'ip4addr';
+		o.rmempty = true;
+		o.placeholder = '192.168.1.254';
+
+		o = s.taboption('settings', form.ListValue, 'interface', _('Proxy server interface'));
+		o.value('auto', _('Auto detect'));
+		devices.forEach(function(d) { o.value(d.getName(), d.getName()); });
+		o.default = 'auto';
+		o.rmempty = false;
+
+		o = s.taboption('settings', form.DynamicList, 'lan_interfaces', _('Inbound LAN interfaces'),
+			_('Leave empty to automatically exclude loopback and WAN interfaces. Specify interfaces to restrict traffic matching strictly to them.'));
+		devices.forEach(function(d) {
+			const name = d.getName();
+			if (name && name !== 'lo') o.value(name, name);
+		});
+		o.rmempty = true;
+
+		// DNS 与 IPv6 协同
 		s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server')).rmempty = false;
+
+		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
+		o.datatype = 'port';
+		o.default = '53';
+		o.rmempty = false;
+		o.depends('dns_proxy_enabled', '1');
+
+		o = s.taboption('settings', form.Flag, 'dns_hijack', _('Hijack LAN DNS port 53'),
+			_('Redirect TCP and UDP port 53 requests from LAN devices to local dnsmasq, excluding traffic from the proxy server itself.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.depends('dns_proxy_enabled', '1');
+
+		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'),
+			_('Prevent IPv6 dual-stack requests from bypassing IPv4 diversion and stalling on overseas sites. Restored automatically when stopped or degraded.'));
+		o.value('ignore', _('Do not modify IPv6'));
+		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
+		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
+		o.default = 'ignore';
+		o.rmempty = false;
+
+		// 旁路由健康监控
 		o = s.taboption('settings', form.Flag, 'monitor_enabled', _('Enable proxy server monitoring'));
 		o.default = '0';
 		o.rmempty = false;
@@ -366,10 +443,29 @@ return view.extend({
 		o.rmempty = false;
 		o.depends('monitor_enabled', '1');
 
-		o = s.taboption('settings', form.Value, 'proxy_server_ip_addr', _('Proxy server IP address'));
-		o.datatype = 'ip4addr';
+		o = s.taboption('settings', form.Value, 'monitor_tcp_port', _('TCP health check port'),
+			_('Optional. Verify a TCP port on the proxy server in addition to ARP/Ping to detect proxy process crashes.'));
+		o.datatype = 'port';
 		o.rmempty = true;
-		o.placeholder = '192.168.1.254';
+		o.placeholder = '7890';
+		o.depends('monitor_enabled', '1');
+
+		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'),
+			_('Verify the proxy DNS port is responsive in addition to ARP/Ping.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.depends({ monitor_enabled: '1', dns_proxy_enabled: '1' });
+
+		// 内核转发兼容性与路由参数
+		o = s.taboption('settings', form.Flag, 'offload_bypass', _('Bypass fw4 Flow Offloading'),
+			_('Skip software/hardware flow offloading for marked proxy connections while keeping acceleration active for direct traffic.'));
+		o.default = '1';
+		o.rmempty = false;
+
+		o = s.taboption('settings', form.Flag, 'disable_icmp_redirect', _('Disable ICMP redirects on proxy interface'),
+			_('Disable kernel ICMP send_redirects on the LAN interface to prevent clients from bypassing router policy rules.'));
+		o.default = '1';
+		o.rmempty = false;
 
 		m.save = function() {
 			const enabled = s.formvalue('global', 'enabled') || uci.get('flowproxy', 'global', 'enabled');
@@ -467,17 +563,6 @@ return view.extend({
 			return form.Map.prototype.save.apply(m, arguments);
 		};
 
-		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
-		o.datatype = 'port';
-		o.default = '53';
-		o.rmempty = false;
-
-		o = s.taboption('settings', form.ListValue, 'interface', _('Proxy server interface'));
-		o.value('auto', _('Auto detect'));
-		devices.forEach(function(d) { o.value(d.getName(), d.getName()); });
-		o.default = 'auto';
-		o.rmempty = false;
-
 		o = s.taboption('settings', form.Value, 'traffic_mark', _('Traffic Mark'));
 		o.datatype = 'or(uinteger, hex)';
 		o.default = '0x666';
@@ -511,13 +596,16 @@ return view.extend({
 
 			const createTemplateButtons = function() {
 				const presets = {
-					'priv': { name: 'private (dst)', type: 'dst_ip', val: '@private_dst_ip_v4' },
-					'china': { name: 'china (dst)', type: 'dst_ip', val: '@chnroute_dst_ip_v4' },
-					'src_ip': { name: 'ip (src)', type: 'src_ip', val: '@no_proxy_src_ip_v4' },
-					'dst_ip': { name: 'ip (dst)', type: 'dst_ip', val: '@no_proxy_dst_ip_v4' },
-					'mac': { name: 'mac (src)', type: 'src_mac', val: '@no_proxy_src_mac' },
-					'ports': { name: 'ports (dst)', type: 'dst_port', val: (type === 'tcp_rule') ? '@no_proxy_dst_tcp_ports' : '@no_proxy_dst_udp_ports' }
+					'priv': { name: 'private (dst)', type: 'dst_ip', val: '@private_dst_ip_v4', action: 'return' },
+					'china': { name: 'china (dst)', type: 'dst_ip', val: '@chnroute_dst_ip_v4', action: 'return' },
+					'src_ip': { name: 'ip (src)', type: 'src_ip', val: '@no_proxy_src_ip_v4', action: 'return' },
+					'dst_ip': { name: 'ip (dst)', type: 'dst_ip', val: '@no_proxy_dst_ip_v4', action: 'return' },
+					'mac': { name: 'mac (src)', type: 'src_mac', val: '@no_proxy_src_mac', action: 'return' },
+					'ports': { name: 'ports (dst)', type: 'dst_port', val: (type === 'tcp_rule') ? '@no_proxy_dst_tcp_ports' : '@no_proxy_dst_udp_ports', action: 'return' }
 				};
+				if (type === 'udp_rule') {
+					presets['quic'] = { name: 'QUIC 443 drop', type: 'dst_port', val: '443', action: 'drop' };
+				}
 				const btnGroup = E('div', { 'style': 'display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center;' }, [
 					E('small', { 'style': 'margin-right: 5px; color: #888;' }, _('Quick add:'))
 				]);
@@ -526,23 +614,24 @@ return view.extend({
 					'src_ip': '#2196F3',
 					'custom': '#2196F3',
 					'src_mac': '#9C27B0',
-					'dst_port': '#FF9800'
+					'dst_port': '#FF9800',
+					'drop': '#E53935'
 				};
 				Object.keys(presets).forEach(function(k) {
 					const p = presets[k];
-					const bgColor = bgColors[p.type] || '#607d8b';
+					const bgColor = (p.action === 'drop') ? bgColors.drop : (bgColors[p.type] || '#607d8b');
 					const btnStyle = 'padding: 0 6px; font-size: 0.75rem; height: 22px; line-height: 22px; opacity: 0.9; margin-bottom: 4px; border: none; color: #fff; border-radius: 3px; cursor: pointer; background-color: ' + bgColor + ';';
 
 					btnGroup.appendChild(E('button', {
 						'type': 'button',
 						'style': btnStyle,
-						'title': p.val,
+						'title': p.val + ' -> ' + p.action,
 						'click': ui.createHandlerFn(self, function() {
 							const sid = uci.add('flowproxy', type);
 							uci.set('flowproxy', sid, 'enabled', '1');
 							uci.set('flowproxy', sid, 'match_type', p.type);
 							uci.set('flowproxy', sid, 'match_value', p.val);
-							uci.set('flowproxy', sid, 'action', 'return');
+							uci.set('flowproxy', sid, 'action', p.action || 'return');
 							uci.set('flowproxy', sid, 'counter', '0');
 							return m.load().then(function() {
 								return refreshTable();
@@ -697,6 +786,7 @@ return view.extend({
 			ss.option(form.Flag, 'counter', _('Counter')).width = '8%';
 			o = ss.option(form.ListValue, 'action', _('Action'));
 			o.value('return', 'return');
+			o.value('proxy', 'proxy');
 			o.value('accept', 'accept');
 			o.value('drop', 'drop');
 			o.default = 'return';
@@ -739,6 +829,30 @@ return view.extend({
 			});
 		};
 		sc.subsection.option(form.Value, 'download_url', _('Download URL'));
+
+		o = sc.subsection.option(form.Flag, 'auto_update', _('Enable scheduled update'));
+		o.default = '0';
+		o.rmempty = false;
+
+		o = sc.subsection.option(form.Value, 'update_cron', _('Update schedule'),
+			_('Standard 5-field cron expression. Takes effect after Save & Apply.'));
+		o.value('0 4 * * 1', _('Every Monday 04:00'));
+		o.value('0 4 * * *', _('Every day 04:00'));
+		o.value('30 3 * * 0', _('Every Sunday 03:30'));
+		o.value('0 4 1 * *', _('Monthly on day 1 04:00'));
+		o.default = '0 4 * * 1';
+		o.rmempty = false;
+		o.depends('auto_update', '1');
+		o.validate = function(sid, val) {
+			if (!val) return _('Invalid cron expression');
+			const parts = val.trim().split(/\s+/);
+			if (parts.length !== 5) return _('Invalid cron expression');
+			for (let i = 0; i < 5; i++) {
+				if (!/^[0-9*,\/-]+$/.test(parts[i])) return _('Invalid cron expression');
+			}
+			return true;
+		};
+
 		o = sc.subsection.option(form.Button, '_download', _('Update Chnroute'));
 		o.inputstyle = 'apply';
 		o.onclick = function(ev, sid) {
@@ -756,7 +870,7 @@ return view.extend({
 				if (res && res.success) {
 					if (msgEl) {
 						msgEl.classList.remove('spinning');
-						dom.content(msgEl, [ _('Updated successfully.') ]);
+						dom.content(msgEl, [ res.reloaded ? _('Updated successfully and reloaded rules.') : _('Updated successfully.') ]);
 					}
 					const cn = document.getElementById('line-count-status');
 					if (cn) dom.content(cn, [ _('(%d lines)').format(res.lines || 0) ]);

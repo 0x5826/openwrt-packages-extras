@@ -16,7 +16,7 @@ define Package/$(PKG_NAME)/postinst
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] || {
 	rm -f /tmp/luci-indexcache.* /tmp/luci-modulecache/* 2>/dev/null
-	chmod 0755 /etc/init.d/flowproxy /usr/share/flowproxy/generate_nft.sh /usr/share/flowproxy/watchdog.sh 2>/dev/null || true
+	chmod 0755 /etc/init.d/flowproxy /usr/share/flowproxy/generate_nft.sh /usr/share/flowproxy/watchdog.sh /usr/share/flowproxy/update_chnroute.sh /etc/hotplug.d/iface/99-flowproxy 2>/dev/null || true
 	uci -q get ucitrack.@flowproxy[0] >/dev/null || {
 		uci add ucitrack flowproxy >/dev/null
 		uci set ucitrack.@flowproxy[-1].init='flowproxy'
