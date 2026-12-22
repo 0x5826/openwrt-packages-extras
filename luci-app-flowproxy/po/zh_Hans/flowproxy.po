@@ -217,7 +217,7 @@ msgstr "日志级别"
 msgid "Log Size"
 msgstr "日志文件大小"
 
-msgid "Logs"
+msgid "Log"
 msgstr "日志"
 
 msgid "Low-level policy routing parameters. Default values work for most environments."

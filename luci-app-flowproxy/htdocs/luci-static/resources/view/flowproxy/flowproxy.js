@@ -365,7 +365,7 @@ return view.extend({
 		s.tab('lists', _('Lists'));
 		s.tab('advanced', _('Advanced'));
 		s.tab('preview', _('Preview'));
-		s.tab('logs', _('Logs'));
+		s.tab('logs', _('Log'));
 
 		// --- Settings ---
 		o = s.taboption('settings', form.DummyValue, '_service_status', _('Current Status'));

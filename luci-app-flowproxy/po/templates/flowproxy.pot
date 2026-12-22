@@ -216,7 +216,7 @@ msgstr ""
 msgid "Log Size"
 msgstr ""
 
-msgid "Logs"
+msgid "Log"
 msgstr ""
 
 msgid "Low-level policy routing parameters. Default values work for most environments."
