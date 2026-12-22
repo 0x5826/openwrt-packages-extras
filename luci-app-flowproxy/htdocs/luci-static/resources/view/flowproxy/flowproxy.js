@@ -381,13 +381,30 @@ return view.extend({
 			});
 		};
 
-		s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy')).rmempty = false;
+		const enabledOpt = s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy'));
+		enabledOpt.rmempty = false;
 
-		s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server')).rmempty = false;
+		const dnsProxyOpt = s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server'));
+		dnsProxyOpt.rmempty = false;
 
-		o = s.taboption('settings', form.Flag, 'monitor_enabled', _('Enable proxy server monitoring'));
-		o.default = '0';
-		o.rmempty = false;
+		const monitorOpt = s.taboption('settings', form.Flag, 'monitor_enabled', _('Enable proxy server monitoring'));
+		monitorOpt.default = '0';
+		monitorOpt.rmempty = false;
+
+		enabledOpt.onchange = function(ev, sid, value) {
+			if (value === '1') return;
+			const root = self._rootNode || document;
+			[dnsProxyOpt, monitorOpt].forEach(function(opt) {
+				const wrap = document.getElementById(opt.cbid(sid));
+				const cb = (wrap && wrap.querySelector('input[type="checkbox"]')) ||
+					root.querySelector('input[type="checkbox"][name="' + opt.cbid(sid) + '"]');
+				if (cb && cb.checked) {
+					cb.checked = false;
+					cb.dispatchEvent(new Event('change', { bubbles: true }));
+				}
+			});
+			m.checkDepends();
+		};
 
 		o = s.taboption('settings', form.Value, 'monitor_interval', _('Probe interval (seconds)'));
 		o.datatype = 'and(uinteger,min(2))';
