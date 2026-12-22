@@ -35,11 +35,10 @@
 
 ### 4. 旁路由健康监控、故障热降级与自动自愈
 - **多层探活**：二层接口使用 `arping`（毫秒级探测且兼容禁 Ping 主机），三层接口使用 `ping`；支持可选追加 **TCP 端口探测**（`monitor_tcp_port`，兼容精简 BusyBox `nc` 并结合 `/proc/net/tcp` 校验 `ESTABLISHED` 状态，识别宿主机在线但代理进程崩溃场景）与 **DNS 服务探测**（`monitor_dns_check`）。
-- **无感热降级**：启动预探测或运行中连续失败达到阈值时，自动卸载 `nft` 表、路由表、`fw4` 绕过规则并还原 `dnsmasq` 配置，全家无缝切回直连；旁路由恢复达到恢复阈值后自动热恢复分流。
-- **自愈机制**：Watchdog 周期巡检 `nft` 表、策略路由表、`ip rule` 及 `fw4` 卸载绕过规则；配合 `/etc/hotplug.d/iface/99-flowproxy` 在网络接口重载后自动补回可能被内核清空的自定义路由表。
+- **无感热降级**：启动预探测或运行中连续失败达到阈值时，自动卸载 `nft` 表、路由表并还原 `dnsmasq` 配置，全家无缝切回直连；旁路由恢复达到恢复阈值后自动热恢复分流。
+- **自愈机制**：Watchdog 周期巡检 `nft` 表、策略路由表与 `ip rule`；配合 `/etc/hotplug.d/iface/99-flowproxy` 在网络接口重载后自动补回可能被内核清空的自定义路由表。
 
-### 5. `fw4` 流卸载兼容与同网段防重定向
-- **Flow Offloading 代理流绕过**：检测到 OpenWrt `fw4` 开启软/硬件流卸载（`flow add @ft`）时，自动在 `inet fw4 forward` 中 `flow add @ft` 之前插入带标记的 `ct state established,related accept` 绕过规则，防止旁路由转发连接被错误卸载断流，同时保留国内直连流量的硬件加速。
+### 5. 同网段防重定向
 - **ICMP 重定向抑制**：启动时自动将 `all` 与旁路由所在二层接口的 `send_redirects` 置为 `0`，防止同网段三角路由向客户端下发 ICMP Redirect 绕过主路由策略，停服时自动恢复原值。
 
 ### 6. 中国大陆地址段管理
@@ -64,15 +63,13 @@
         |
         v (带 fwmark 流量)
 [ip rule: fwmark 0x666 lookup 888]
-  `--> [table 888: default via <旁路由 IP> dev <LAN 接口>]
-        |
-        +--> [fw4 forward: 命中 flowproxy_offload_bypass，跳过 flow add @ft]
+  `--> [table 888: default via <旁路由 IP> dev <LAN/WAN 接口>]
         `--> 旁路由透明代理出口
 
 旁路由健康监控 (watchdog.sh)
   `--> ARP/Ping + 可选 TCP 端口 + 可选 DNS 探测
-        |-- 连续失败 >= fail_threshold    --> 热降级：清理 nft/路由/offload 绕过 + 还原 dnsmasq
-        `-- 连续成功 >= recover_threshold --> 热恢复：重装 nft/路由/offload 绕过 + 恢复 dnsmasq
+        |-- 连续失败 >= fail_threshold    --> 热降级：清理 nft/路由 + 还原 dnsmasq
+        `-- 连续成功 >= recover_threshold --> 热恢复：重装 nft/路由 + 恢复 dnsmasq
 ```
 
 ---
@@ -88,7 +85,7 @@
    - 按需开启 **强制上游 DNS 为代理服务器**（若局域网有硬编码公共 DNS 的设备，可同时开启 **劫持局域网 53 端口 DNS**）。
    - 双栈宽带建议将 **IPv6 协同策略** 设为 `过滤 AAAA 解析记录`（如终端开启 DoH 仍走 IPv6 泄露，可改选 `拒绝公网 IPv6 转发并过滤 AAAA`）。
    - 建议开启 **启用代理服务器监控**，并按需填入旁路由代理监听的 **TCP 探活端口**（如 `7890`）及开启 **同时探测代理 DNS 服务**。
-   - 若路由器已开启 `fw4` 软/硬件加速，保持 **绕过 fw4 流卸载加速** 与 **关闭代理接口 ICMP 重定向** 为开启状态。
+   - 若旁路由与客户端处于同一局域网网段，保持 **关闭代理接口 ICMP 重定向** 为开启状态。
 3. 点击页面底部的 **保存并应用**。
 
 ### 2. 常见场景配置示例
@@ -128,7 +125,6 @@
 | `global.monitor_recover_threshold` | `2` | 连续成功触发热恢复的次数阈值 |
 | `global.monitor_tcp_port` | 空 | 可选 TCP 探活端口（防宿主机存活但代理进程退出） |
 | `global.monitor_dns_check` | `0` | 是否追加旁路由 DNS 服务探活 |
-| `global.offload_bypass` | `1` | 是否自动绕过 `fw4` 流卸载加速 |
 | `global.disable_icmp_redirect` | `1` | 是否关闭旁路由二层接口及全局 `send_redirects` |
 | `global.traffic_mark` | `0x666` | 策略路由数据包标记 |
 | `global.routing_table` | `888` | 策略路由表编号 |
@@ -153,7 +149,6 @@
 # 查看运行状态与内核规则
 ubus call luci.flowproxy get_status
 nft -t list table inet flowproxy
-nft -a list chain inet fw4 forward | grep flowproxy_offload_bypass
 ip rule show
 ip route show table 888
 

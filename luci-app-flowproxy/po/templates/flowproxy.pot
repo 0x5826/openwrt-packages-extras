@@ -289,16 +289,7 @@ msgstr ""
 msgid "port 53 hijack"
 msgstr ""
 
-msgid "Flow Offloading"
-msgstr ""
-
-msgid "bypass active"
-msgstr ""
-
-msgid "detected, bypass inactive"
-msgstr ""
-
-msgid "detected"
+msgid "Switch local dnsmasq upstream server to the proxy server and back up original settings for automatic restore on stop or failover."
 msgstr ""
 
 msgid "Default Traffic Action"
@@ -350,12 +341,6 @@ msgid "Probe proxy DNS service"
 msgstr ""
 
 msgid "Verify the proxy DNS port is responsive in addition to ARP/Ping."
-msgstr ""
-
-msgid "Bypass fw4 Flow Offloading"
-msgstr ""
-
-msgid "Skip software/hardware flow offloading for marked proxy connections while keeping acceleration active for direct traffic."
 msgstr ""
 
 msgid "Disable ICMP redirects on proxy interface"

@@ -286,9 +286,6 @@ if [ "$1" = "runtime" ]; then
 		skip == 1 { count++; if (count < 20) print $0; next }
 		{ print $0 }' || echo "(table not found)"
 	echo ""
-	echo "--- [ fw4 offload bypass ] ---"
-	nft -a list chain inet fw4 forward 2>/dev/null | grep "flowproxy_offload_bypass" || echo "(not active)"
-	echo ""
 	echo "--- [ ip rule list ] ---"
 	ip rule show 2>/dev/null
 	echo ""

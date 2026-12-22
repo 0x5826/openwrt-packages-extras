@@ -19,7 +19,6 @@ _stop_unlocked() {
 	if [ -n "$wd_pid" ] && kill -0 "$wd_pid" 2>/dev/null; then
 		kill -TERM "$wd_pid" 2>/dev/null
 	fi
-	cleanup_offload_bypass
 	delete_route
 	delete_nft
 	restore_sysctl_tuning
@@ -95,7 +94,6 @@ _start_unlocked() {
 	if [ "$is_reload" = "1" ] && [ "$monitor_enabled" = "1" ] && [ -f "$DEGRADED_FILE" ] && [ -f "$STATE_FILE" ] && [ "$cur_target" = "$old_target" ]; then
 		log_msg info "Reload triggered while in hot-degraded mode; preserving direct fallback and refreshing rule cache"
 		generate_nft_cache || rm -f "$NFT_CONF"
-		cleanup_offload_bypass
 		delete_route "quiet"
 		delete_nft
 		if dns_override_needed; then
@@ -122,7 +120,6 @@ _start_unlocked() {
 			generate_nft_cache || { _stop_unlocked; return 1; }
 			echo "$cur_target" > "$TARGET_FILE"
 			touch "$DEGRADED_FILE" "$STATE_FILE"
-			cleanup_offload_bypass
 			delete_route "quiet"
 			delete_nft
 			if dns_override_needed; then
@@ -145,7 +142,6 @@ _start_unlocked() {
 	apply_sysctl_tuning
 	apply_nft_rules || { _stop_unlocked; return 1; }
 	add_route || { _stop_unlocked; return 1; }
-	apply_offload_bypass
 	setup_dns || { _stop_unlocked; return 1; }
 	sync_chnroute_cron
 
@@ -219,6 +215,6 @@ service_stopped() {
 service_triggers() {
 	# 监听自身配置改动
 	procd_add_reload_trigger "$UCI_CONFIG"
-	# 监听防火墙重载事件，确保 fw4 重载后补回规则与 offload 绕过
+	# 监听防火墙重载事件，防止规则被 fw4 清空后无法自动恢复
 	procd_add_reload_trigger "firewall"
 }

@@ -104,15 +104,13 @@ while is_context_valid; do
 			fi
 		else
 			ok_count=0
-			# 在线状态下自愈检查：nft 表、策略路由表/ip rule、fw4 offload 绕过规则
+			# 在线状态下自愈检查：nft 表与策略路由表/ip rule
 			need_nft=0
 			need_route=0
-			need_offload=0
 			is_nft_active || need_nft=1
 			is_route_active || need_route=1
-			is_offload_bypass_ok || need_offload=1
 
-			if [ "$need_nft" = "1" ] || [ "$need_route" = "1" ] || [ "$need_offload" = "1" ]; then
+			if [ "$need_nft" = "1" ] || [ "$need_route" = "1" ]; then
 				if acquire_lock 0; then
 					if is_context_valid && [ ! -f "$DEGRADED_FILE" ]; then
 						if ! is_nft_active; then
@@ -122,10 +120,6 @@ while is_context_valid; do
 						if ! is_route_active; then
 							log_msg warn "Watchdog: policy route/rule missing while online, restoring route..."
 							add_route
-						fi
-						if ! is_offload_bypass_ok; then
-							log_msg warn "Watchdog: fw4 offload bypass rule missing while online, restoring..."
-							apply_offload_bypass
 						fi
 					fi
 					release_lock

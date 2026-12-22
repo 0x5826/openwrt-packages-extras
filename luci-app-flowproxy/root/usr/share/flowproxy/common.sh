@@ -15,7 +15,6 @@ WD_CFG_FILE="/var/run/flowproxy.wd_cfg"
 WD_PID_FILE="/var/run/flowproxy.wd_pid"
 SYSCTL_FILE="/var/run/flowproxy.sysctl"
 LOCK_FILE="/var/lock/flowproxy.lock"
-OFFLOAD_COMMENT="flowproxy_offload_bypass"
 CRON_FILE="/etc/crontabs/root"
 CRON_TAG="# flowproxy-chnroute"
 
@@ -183,60 +182,6 @@ restore_nft_rules() {
 		log_msg warn "Cached nftables config failed, regenerating..."
 	fi
 	apply_nft_rules
-}
-
-has_fw4_flow_offload() {
-	nft -a list chain inet fw4 forward 2>/dev/null | grep -qE "flow (add|offload) @ft"
-}
-
-cleanup_offload_bypass() {
-	local handles h
-	handles=$(nft -a list chain inet fw4 forward 2>/dev/null | awk -v tag="$OFFLOAD_COMMENT" '
-		index($0, tag) > 0 {
-			for (i = 1; i <= NF; i++) {
-				if ($i == "handle" && (i + 1) <= NF) {
-					print $(i + 1)
-				}
-			}
-		}
-	')
-	for h in $handles; do
-		nft delete rule inet fw4 forward handle "$h" 2>/dev/null
-	done
-}
-
-apply_offload_bypass() {
-	cleanup_offload_bypass
-	local offload_bypass=$(uci -q get "$UCI_CONFIG.global.offload_bypass"); offload_bypass="${offload_bypass:-1}"
-	[ "$offload_bypass" != "1" ] && return 0
-
-	local ft_handle
-	ft_handle=$(nft -a list chain inet fw4 forward 2>/dev/null | awk '
-		/flow (add|offload) @ft/ {
-			for (i = 1; i <= NF; i++) {
-				if ($i == "handle" && (i + 1) <= NF) {
-					print $(i + 1)
-					exit
-				}
-			}
-		}
-	')
-	[ -z "$ft_handle" ] && return 0
-
-	local traffic_mark=$(uci -q get "$UCI_CONFIG.global.traffic_mark"); traffic_mark="${traffic_mark:-0x666}"
-	if nft insert rule inet fw4 forward position "$ft_handle" meta mark "$traffic_mark" ct state established,related accept comment "\"$OFFLOAD_COMMENT\"" 2>/dev/null; then
-		log_msg info "Applied fw4 flow offloading bypass for mark $traffic_mark (before handle $ft_handle)"
-		return 0
-	fi
-	log_msg warn "Failed to apply fw4 flow offloading bypass rule"
-	return 1
-}
-
-is_offload_bypass_ok() {
-	local offload_bypass=$(uci -q get "$UCI_CONFIG.global.offload_bypass"); offload_bypass="${offload_bypass:-1}"
-	[ "$offload_bypass" != "1" ] && return 0
-	has_fw4_flow_offload || return 0
-	nft -a list chain inet fw4 forward 2>/dev/null | grep -q "$OFFLOAD_COMMENT"
 }
 
 resolve_master_iface() {
@@ -940,7 +885,6 @@ do_degrade() {
 	log_msg warn "Proxy server ${proxy_ip:-unknown} unreachable, hot-degrading FlowProxy to direct mode..."
 	# 先写入降级标记，避免 RPCD 状态自愈误删 STATE_FILE
 	touch "$DEGRADED_FILE"
-	cleanup_offload_bypass
 	delete_route
 	delete_nft
 	# 热降级：仅从 flowproxy.dns_backup 读取并还原 dnsmasq，保留 UCI 备份不改写 flowproxy
@@ -954,8 +898,7 @@ do_recover() {
 	apply_sysctl_tuning
 	restore_nft_rules || return 1
 	add_route || { delete_nft; return 1; }
-	apply_offload_bypass
-	setup_dns || { restore_dnsmasq_from_backup; cleanup_offload_bypass; delete_route; delete_nft; return 1; }
+	setup_dns || { restore_dnsmasq_from_backup; delete_route; delete_nft; return 1; }
 	rm -f "$DEGRADED_FILE"
 	log_msg info "FlowProxy hot-recovered to active proxy mode"
 	return 0

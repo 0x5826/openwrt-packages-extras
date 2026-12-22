@@ -209,21 +209,6 @@ return view.extend({
 			}
 			dom.content(wdEl, wcontent);
 		}
-
-		const offloadEl = container.querySelector('#offload-status');
-		if (offloadEl) {
-			const ocontent = [];
-			if (status.offload_detected != 1) {
-				ocontent.push(E('span', { 'style': 'color: #888;' }, [ _('not enabled') ]));
-			} else if (status.offload_bypass_active == 1) {
-				ocontent.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('bypass active') ]));
-			} else if (isRunning && !isDegraded) {
-				ocontent.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ _('detected, bypass inactive') ]));
-			} else {
-				ocontent.push(E('span', { 'style': 'color: #888;' }, [ _('detected') ]));
-			}
-			dom.content(offloadEl, ocontent);
-		}
 	},
 
 	refreshStatus: function(node) {
@@ -364,11 +349,6 @@ return view.extend({
 			return E('div', { 'id': 'watchdog-status', 'style': 'display:inline-block;' }, '-');
 		};
 
-		o = s.taboption('settings', form.DummyValue, '_offload_status', _('Flow Offloading'));
-		o.renderWidget = function() {
-			return E('div', { 'id': 'offload-status', 'style': 'display:inline-block;' }, '-');
-		};
-
 		s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy')).rmempty = false;
 
 		o = s.taboption('settings', form.ListValue, 'default_action', _('Default Traffic Action'),
@@ -398,7 +378,9 @@ return view.extend({
 		o.rmempty = true;
 
 		// DNS 与 IPv6 协同
-		s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server')).rmempty = false;
+		o = s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server'),
+			_('Switch local dnsmasq upstream server to the proxy server and back up original settings for automatic restore on stop or failover.'));
+		o.rmempty = false;
 
 		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
 		o.datatype = 'port';
@@ -457,11 +439,6 @@ return view.extend({
 		o.depends({ monitor_enabled: '1', dns_proxy_enabled: '1' });
 
 		// 内核转发兼容性与路由参数
-		o = s.taboption('settings', form.Flag, 'offload_bypass', _('Bypass fw4 Flow Offloading'),
-			_('Skip software/hardware flow offloading for marked proxy connections while keeping acceleration active for direct traffic.'));
-		o.default = '1';
-		o.rmempty = false;
-
 		o = s.taboption('settings', form.Flag, 'disable_icmp_redirect', _('Disable ICMP redirects on proxy interface'),
 			_('Disable kernel ICMP send_redirects on the LAN interface to prevent clients from bypassing router policy rules.'));
 		o.default = '1';

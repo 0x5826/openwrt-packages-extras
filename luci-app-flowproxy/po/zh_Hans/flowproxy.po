@@ -289,17 +289,8 @@ msgstr "白名单模式"
 msgid "port 53 hijack"
 msgstr "53 端口劫持"
 
-msgid "Flow Offloading"
-msgstr "流卸载加速"
-
-msgid "bypass active"
-msgstr "已启用代理流绕过"
-
-msgid "detected, bypass inactive"
-msgstr "已检测到加速，绕过未生效"
-
-msgid "detected"
-msgstr "已检测到加速"
+msgid "Switch local dnsmasq upstream server to the proxy server and back up original settings for automatic restore on stop or failover."
+msgstr "修改本机 dnsmasq 上游为代理服务器并备份原配置，停止或故障降级时自动还原。"
 
 msgid "Default Traffic Action"
 msgstr "默认分流模式"
@@ -351,12 +342,6 @@ msgstr "同时探测代理 DNS 服务"
 
 msgid "Verify the proxy DNS port is responsive in addition to ARP/Ping."
 msgstr "在基础探测之外校验代理 DNS 端口是否正常响应。"
-
-msgid "Bypass fw4 Flow Offloading"
-msgstr "绕过 fw4 流卸载加速"
-
-msgid "Skip software/hardware flow offloading for marked proxy connections while keeping acceleration active for direct traffic."
-msgstr "使带代理标记的连接跳过软硬件流卸载以防止断流，同时保留国内直连流量的硬件加速。"
 
 msgid "Disable ICMP redirects on proxy interface"
 msgstr "关闭代理接口 ICMP 重定向"
