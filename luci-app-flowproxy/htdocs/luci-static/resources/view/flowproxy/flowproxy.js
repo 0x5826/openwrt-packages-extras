@@ -306,6 +306,7 @@ return view.extend({
 				'.nft-comment { color: #777777; font-style: italic; } .nft-keyword { color: #a626a1; font-weight: bold; } .nft-proto { color: #4078f2; } .nft-match { color: #986801; } .nft-action { color: #e45649; font-weight: bold; } .nft-variable { color: #50a14f; font-weight: bold; }',
 				'.cbi-section-table-titles th[data-sortable-row]::after, .cbi-section-table-titles th[data-sortable-row]::before { display: none !important; }',
 				'.cbi-section-table-titles th[data-sortable-row] { pointer-events: none !important; cursor: default !important; }',
+				'#cbi-flowproxy-global-ipv6_mode select, #cbi-flowproxy-global-ipv6_mode .cbi-select { width: auto !important; min-width: 210px; max-width: 100%; }',
 				'@media (prefers-color-scheme: dark) {',
 				'  #log-content, .nft-code-view { background: #0f172a; color: #e2e8f0; border-color: #334155; }',
 				'  .nft-comment { color: #94a3b8; } .nft-keyword { color: #c084fc; } .nft-proto { color: #60a5fa; } .nft-match { color: #fbbf24; } .nft-action { color: #f87171; } .nft-variable { color: #4ade80; }',
