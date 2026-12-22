@@ -260,7 +260,7 @@ msgid "Probe interval"
 msgstr "探测间隔"
 
 msgid "Probe proxy DNS service"
-msgstr "探测代理 DNS"
+msgstr "DNS 探测"
 
 msgid "Proxy Availability Monitoring"
 msgstr "代理可用监控"
@@ -396,9 +396,6 @@ msgstr "53 端口劫持"
 
 msgid "running"
 msgstr "运行中"
-
-msgid "running - degraded direct fallback"
-msgstr "运行中 - 已降级直连"
 
 msgid "seconds"
 msgstr "秒"

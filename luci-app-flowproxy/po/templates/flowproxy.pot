@@ -396,9 +396,6 @@ msgstr ""
 msgid "running"
 msgstr ""
 
-msgid "running - degraded direct fallback"
-msgstr ""
-
 msgid "seconds"
 msgstr ""
 

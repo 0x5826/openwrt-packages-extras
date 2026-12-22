@@ -206,12 +206,19 @@ return view.extend({
 			} else if (!isRunning) {
 				wcontent.push(E('span', { 'class': 'fp-status-err' }, [ _('stopped') ]));
 			} else if (status.watchdog_running == 1 && isDegraded) {
-				wcontent.push(E('span', { 'class': 'fp-status-warn' }, [ _('running - degraded direct fallback') ]));
+				const wip = status.proxy_server_ip_addr || '-';
+				const interval = status.monitor_interval || 5;
+				wcontent.push(E('span', { 'class': 'fp-status-warn' }, [ _('degraded (direct fallback)') ]));
+				wcontent.push(' (' + wip + '/');
+				wcontent.push(E('span', { 'class': 'fp-status-warn' }, [ interval + 's' ]));
+				wcontent.push(')');
 			} else if (status.watchdog_running == 1) {
 				const wip = status.proxy_server_ip_addr || '-';
 				const interval = status.monitor_interval || 5;
 				wcontent.push(E('span', { 'class': 'fp-status-ok' }, [ _('running') ]));
-				wcontent.push(' (' + wip + ' / ' + interval + 's)');
+				wcontent.push(' (' + wip + '/');
+				wcontent.push(E('span', { 'class': 'fp-status-warn' }, [ interval + 's' ]));
+				wcontent.push(')');
 			} else {
 				wcontent.push(E('span', { 'class': 'fp-status-err' }, [ _('not running') ]));
 			}
