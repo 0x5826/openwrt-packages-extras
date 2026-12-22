@@ -119,6 +119,9 @@ function renderHighlightedNft(text) {
 return view.extend({
 	_rootNode: null,
 	_logsFirstLoad: true,
+	_genLoading: false,
+	_runLoading: false,
+	_logsLoading: false,
 
 	load: function() {
 		return Promise.all([
@@ -133,14 +136,16 @@ return view.extend({
 		if (!status) return;
 		const isRunning = (status.running == 1);
 		const isDegraded = (status.degraded == 1);
+		const isEnabled = (status.enabled == 1);
+		const isDnsEnabled = (status.dns_proxy_enabled == 1);
+		const isMonitorEnabled = (status.monitor_enabled == 1);
 		const container = node || this._rootNode || document;
 
 		const statusEl = container.querySelector('#service-status');
 		if (statusEl) {
 			const content = [];
 			if (isRunning && isDegraded) {
-				content.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ _('degraded (direct fallback)') ]));
-				content.push(' ');
+				content.push(E('span', { 'class': 'fp-status-warn' }, [ _('degraded (direct fallback)') ]));
 				content.push(E('button', {
 					'type': 'button',
 					'class': 'btn cbi-button cbi-button-apply',
@@ -152,18 +157,20 @@ return view.extend({
 				if (status.nft && status.nft.tcp) chains.push('TCP');
 				if (status.nft && status.nft.udp) chains.push('UDP');
 				const ip = status.proxy_server_ip_addr || '-';
-				content.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
+				content.push(E('span', { 'class': 'fp-status-ok' }, [ _('running') ]));
 				content.push(' (' + ip + ':');
-				content.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ chains.join('+') || '-' ]));
-				content.push(') ');
+				content.push(E('span', { 'class': 'fp-status-warn' }, [ chains.join('+') || '-' ]));
+				content.push(')');
 				content.push(E('button', {
 					'type': 'button',
 					'class': 'btn cbi-button cbi-button-apply',
 					'style': 'margin-left: 10px;',
 					'click': ui.createHandlerFn(this, 'handleRestart')
 				}, [ _('Restart') ]));
+			} else if (!isEnabled) {
+				content.push(E('span', { 'class': 'fp-status-muted' }, [ _('not enabled') ]));
 			} else {
-				content.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('stopped') ]));
+				content.push(E('span', { 'class': 'fp-status-err' }, [ _('stopped') ]));
 			}
 			dom.content(statusEl, content);
 		}
@@ -171,18 +178,22 @@ return view.extend({
 		const dnsEl = container.querySelector('#dns-status');
 		if (dnsEl) {
 			const dcontent = [];
-			if (status.dns_running == 1) {
+			if (!isDnsEnabled || (!isEnabled && !isRunning)) {
+				dcontent.push(E('span', { 'class': 'fp-status-muted' }, [ _('not enabled') ]));
+			} else if (status.dns_running == 1) {
 				const dip = status.proxy_server_ip_addr || '-';
 				const port = status.proxy_server_dns_port || '53';
-				dcontent.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
+				dcontent.push(E('span', { 'class': 'fp-status-ok' }, [ _('running') ]));
 				dcontent.push(' (' + dip + ':');
-				dcontent.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ port ]));
+				dcontent.push(E('span', { 'class': 'fp-status-warn' }, [ port ]));
 				if (status.dns_hijack_active == 1) {
 					dcontent.push(' + ' + _('port 53 hijack'));
 				}
 				dcontent.push(')');
+			} else if (isRunning && isDegraded) {
+				dcontent.push(E('span', { 'class': 'fp-status-warn' }, [ _('degraded (direct fallback)') ]));
 			} else {
-				dcontent.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('stopped') ]));
+				dcontent.push(E('span', { 'class': 'fp-status-err' }, [ _('stopped') ]));
 			}
 			dom.content(dnsEl, dcontent);
 		}
@@ -190,19 +201,19 @@ return view.extend({
 		const wdEl = container.querySelector('#watchdog-status');
 		if (wdEl) {
 			const wcontent = [];
-			if (status.monitor_enabled != 1) {
-				wcontent.push(E('span', { 'style': 'color: #888;' }, [ _('not enabled') ]));
+			if (!isMonitorEnabled || (!isEnabled && !isRunning)) {
+				wcontent.push(E('span', { 'class': 'fp-status-muted' }, [ _('not enabled') ]));
 			} else if (!isRunning) {
-				wcontent.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('stopped') ]));
+				wcontent.push(E('span', { 'class': 'fp-status-err' }, [ _('stopped') ]));
 			} else if (status.watchdog_running == 1 && isDegraded) {
-				wcontent.push(E('span', { 'style': 'color: #FF9800; font-weight: bold;' }, [ _('running - degraded direct fallback') ]));
+				wcontent.push(E('span', { 'class': 'fp-status-warn' }, [ _('running - degraded direct fallback') ]));
 			} else if (status.watchdog_running == 1) {
 				const wip = status.proxy_server_ip_addr || '-';
 				const interval = status.monitor_interval || 5;
-				wcontent.push(E('span', { 'style': 'color: green; font-weight: bold;' }, [ _('running') ]));
+				wcontent.push(E('span', { 'class': 'fp-status-ok' }, [ _('running') ]));
 				wcontent.push(' (' + wip + ' / ' + interval + 's)');
 			} else {
-				wcontent.push(E('span', { 'style': 'color: red; font-weight: bold;' }, [ _('not running') ]));
+				wcontent.push(E('span', { 'class': 'fp-status-err' }, [ _('not running') ]));
 			}
 			dom.content(wdEl, wcontent);
 		}
@@ -216,6 +227,8 @@ return view.extend({
 	},
 
 	refreshLogs: function(forceBottom) {
+		if (this._logsLoading) return Promise.resolve();
+		this._logsLoading = true;
 		return L.resolveDefault(callGetLogs(500), { logs: [] }).then(L.bind(function(data) {
 			const root = this._rootNode || document;
 			const logEl = root.querySelector('#log-content');
@@ -227,10 +240,14 @@ return view.extend({
 					logEl.scrollTop = logEl.scrollHeight;
 				this._logsFirstLoad = false;
 			}
+		}, this)).finally(L.bind(function() {
+			this._logsLoading = false;
 		}, this));
 	},
 
 	loadGeneratedPreview: function() {
+		if (this._genLoading) return Promise.resolve();
+		this._genLoading = true;
 		const root = this._rootNode || document;
 		const el = root.querySelector('#gen-code');
 		if (el) dom.content(el, E('em', {}, _('loading...')));
@@ -238,10 +255,14 @@ return view.extend({
 			const target = (this._rootNode || document).querySelector('#gen-code');
 			if (target)
 				dom.content(target, renderHighlightedNft(res ? res.config : ''));
+		}, this)).finally(L.bind(function() {
+			this._genLoading = false;
 		}, this));
 	},
 
 	loadRuntimePreview: function() {
+		if (this._runLoading) return Promise.resolve();
+		this._runLoading = true;
 		const root = this._rootNode || document;
 		const el = root.querySelector('#run-code');
 		if (el) dom.content(el, E('em', {}, _('loading...')));
@@ -249,6 +270,8 @@ return view.extend({
 			const target = (this._rootNode || document).querySelector('#run-code');
 			if (target)
 				dom.content(target, renderHighlightedNft(res ? res.runtime : ''));
+		}, this)).finally(L.bind(function() {
+			this._runLoading = false;
 		}, this));
 	},
 
@@ -260,7 +283,7 @@ return view.extend({
 		return L.resolveDefault(callGetChnrouteInfo(targetPath), { exists: false, lines: 0 }).then(L.bind(function(res) {
 			const target = (this._rootNode || document).querySelector('#line-count-status');
 			if (target)
-				dom.content(target, (res && res.exists) ? [ _('(%d lines)').format(res.lines || 0) ] : [ _('(n/a)') ]);
+				dom.content(target, (res && res.exists) ? [ _('%d entries').format(res.lines || 0) ] : [ _('n/a') ]);
 		}, this));
 	},
 
@@ -292,25 +315,32 @@ return view.extend({
 		const ifaces = data[3] || [];
 		let m, s, o;
 
-		let listsLoaded = false;
-		let previewLoaded = false;
-		let logsLoaded = false;
-
 		m = new form.Map('flowproxy', _('FlowProxy'),
 			_('Traffic diversion based on nftables rules. The service will automatically start/stop when you click "Save & Apply".'));
 
 		if (!document.getElementById('flowproxy-style')) {
 			const css = [
+				'.fp-status-ok { color: #16a34a; font-weight: bold; }',
+				'.fp-status-warn { color: #ea580c; font-weight: bold; }',
+				'.fp-status-err { color: #dc2626; font-weight: bold; }',
+				'.fp-status-muted { color: #888888; }',
+				'.fp-hint { margin: 4px 0 12px 0; color: #666666; font-size: 0.9em; line-height: 1.5; }',
+				'.fp-group-header { margin: 16px 0 8px 0; padding: 10px 0 4px 0; border-top: 1px solid rgba(128, 128, 128, 0.22); font-size: 0.92em; font-weight: 600; color: #4b5563; letter-spacing: 0.02em; }',
+				'.fp-unit-suffix { margin-left: 8px; color: #666666; font-size: 0.9em; vertical-align: middle; }',
+				'#cbi-flowproxy-global-enabled > .cbi-value-title, #cbi-flowproxy-global-dns_proxy_enabled > .cbi-value-title, #cbi-flowproxy-global-monitor_enabled > .cbi-value-title { font-weight: 600; }',
 				'#log-content { width: 100% !important; height: 60vh; min-height: 400px; font-family: monospace; font-size: 12px; background: #f5f5f5; color: #333; border: 1px solid #ccc; padding: 10px; resize: vertical; border-radius: 4px; box-sizing: border-box; }',
 				'.nft-code-view { background: #f5f5f5; color: #333333; padding: 15px; font-family: monospace; font-size: 12px; overflow-x: auto; white-space: pre-wrap; width: 100%; border: 1px solid #cccccc; border-radius: 4px; box-sizing: border-box; max-height: 70vh; }',
 				'.nft-comment { color: #777777; font-style: italic; } .nft-keyword { color: #a626a1; font-weight: bold; } .nft-proto { color: #4078f2; } .nft-match { color: #986801; } .nft-action { color: #e45649; font-weight: bold; } .nft-variable { color: #50a14f; font-weight: bold; }',
 				'.cbi-section-table-titles th[data-sortable-row]::after, .cbi-section-table-titles th[data-sortable-row]::before { display: none !important; }',
 				'.cbi-section-table-titles th[data-sortable-row] { pointer-events: none !important; cursor: default !important; }',
-				'#cbi-flowproxy-global-ipv6_mode select, #cbi-flowproxy-global-ipv6_mode .cbi-select { width: auto !important; min-width: 210px; max-width: 100%; }',
 				'@media (prefers-color-scheme: dark) {',
+				'  .fp-hint, .fp-unit-suffix { color: #94a3b8; }',
+				'  .fp-group-header { color: #cbd5e1; }',
 				'  #log-content, .nft-code-view { background: #0f172a; color: #e2e8f0; border-color: #334155; }',
 				'  .nft-comment { color: #94a3b8; } .nft-keyword { color: #c084fc; } .nft-proto { color: #60a5fa; } .nft-match { color: #fbbf24; } .nft-action { color: #f87171; } .nft-variable { color: #4ade80; }',
 				'}',
+				'[data-darkmode="true"] .fp-hint, [data-theme="dark"] .fp-hint, .dark .fp-hint, [data-darkmode="true"] .fp-unit-suffix, [data-theme="dark"] .fp-unit-suffix, .dark .fp-unit-suffix { color: #94a3b8; }',
+				'[data-darkmode="true"] .fp-group-header, [data-theme="dark"] .fp-group-header, .dark .fp-group-header { color: #cbd5e1; }',
 				'[data-darkmode="true"] #log-content, [data-theme="dark"] #log-content, .dark #log-content, [data-darkmode="true"] .nft-code-view, [data-theme="dark"] .nft-code-view, .dark .nft-code-view { background: #0f172a; color: #e2e8f0; border-color: #334155; }',
 				'[data-darkmode="true"] .nft-comment, [data-theme="dark"] .nft-comment, .dark .nft-comment { color: #94a3b8; }',
 				'[data-darkmode="true"] .nft-keyword, [data-theme="dark"] .nft-keyword, .dark .nft-keyword { color: #c084fc; }',
@@ -326,6 +356,7 @@ return view.extend({
 		s.tab('settings', _('Settings'));
 		s.tab('rules', _('Rules'));
 		s.tab('lists', _('Lists'));
+		s.tab('advanced', _('Advanced'));
 		s.tab('preview', _('Preview'));
 		s.tab('logs', _('Logs'));
 
@@ -347,49 +378,87 @@ return view.extend({
 			return E('div', { 'id': 'watchdog-status', 'style': 'display:inline-block;' }, '-');
 		};
 
+		const attachUnitSuffix = function(opt, unitText) {
+			opt.render = function() {
+				return form.Value.prototype.render.apply(this, arguments).then(function(node) {
+					const input = node.querySelector('input');
+					if (input && input.parentNode) {
+						input.parentNode.appendChild(E('span', { 'class': 'fp-unit-suffix' }, [ unitText ]));
+					}
+					return node;
+				});
+			};
+		};
+
+		const addGroupHeader = function(id, label) {
+			const hdr = s.taboption('settings', form.DummyValue, id);
+			hdr.render = function() {
+				return E('div', { 'class': 'fp-group-header' }, [ label ]);
+			};
+		};
+
+		addGroupHeader('_group_basic', _('Basic Settings'));
+
+		const enabledOpt = s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy'));
+		enabledOpt.rmempty = false;
+
 		o = s.taboption('settings', form.Value, 'proxy_server_ip_addr', _('Proxy server IP address'));
 		o.datatype = 'ip4addr';
 		o.rmempty = true;
 		o.placeholder = '192.168.1.254';
 
-		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
-		o.datatype = 'port';
-		o.default = '53';
+		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'));
+		o.value('ignore', _('Do not modify IPv6'));
+		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
+		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
+		o.default = 'ignore';
 		o.rmempty = false;
-		o.render = function() {
-			return form.Value.prototype.render.apply(this, arguments).then(function(node) {
-				const input = node.querySelector('input');
-				if (input && input.parentNode) {
-					const hijackEnabled = (uci.get('flowproxy', 'global', 'dns_hijack') === '1');
-					const hijackWrap = E('label', {
-						'style': 'display: inline-flex; align-items: center; gap: 5px; margin-left: 12px; font-weight: normal; cursor: pointer; vertical-align: middle;'
-					}, [
-						E('input', {
-							'type': 'checkbox',
-							'id': 'flowproxy-dns-hijack',
-							'style': 'margin: 0; cursor: pointer;',
-							'checked': hijackEnabled ? 'checked' : null,
-							'change': function(ev) {
-								uci.set('flowproxy', 'global', 'dns_hijack', ev.target.checked ? '1' : '0');
-							}
-						}),
-						E('span', {}, _('Hijack LAN DNS port 53'))
-					]);
-					input.parentNode.appendChild(hijackWrap);
-				}
-				return node;
-			});
-		};
 
-		const enabledOpt = s.taboption('settings', form.Flag, 'enabled', _('Enable FlowProxy'));
-		enabledOpt.rmempty = false;
+		addGroupHeader('_group_dns', _('DNS Redirection'));
 
 		const dnsProxyOpt = s.taboption('settings', form.Flag, 'dns_proxy_enabled', _('Force upstream DNS to proxy server'));
 		dnsProxyOpt.rmempty = false;
 
+		o = s.taboption('settings', form.Value, 'proxy_server_dns_port', _('Proxy server DNS port'));
+		o.datatype = 'port';
+		o.default = '53';
+		o.rmempty = false;
+
+		o = s.taboption('settings', form.Flag, 'dns_hijack', _('Force DNS redirect'));
+		o.default = '0';
+		o.rmempty = false;
+
+		addGroupHeader('_group_monitor', _('Proxy Availability Monitoring'));
+
 		const monitorOpt = s.taboption('settings', form.Flag, 'monitor_enabled', _('Enable proxy server monitoring'));
 		monitorOpt.default = '0';
 		monitorOpt.rmempty = false;
+
+		o = s.taboption('settings', form.Value, 'monitor_interval', _('Probe interval'));
+		o.datatype = 'and(uinteger,min(2))';
+		o.default = '5';
+		o.rmempty = false;
+		o.depends('monitor_enabled', '1');
+		attachUnitSuffix(o, _('seconds'));
+
+		o = s.taboption('settings', form.Value, 'monitor_fail_threshold', _('Failure threshold'));
+		o.datatype = 'and(uinteger,min(1))';
+		o.default = '3';
+		o.rmempty = false;
+		o.depends('monitor_enabled', '1');
+		attachUnitSuffix(o, _('times'));
+
+		o = s.taboption('settings', form.Value, 'monitor_recover_threshold', _('Recovery threshold'));
+		o.datatype = 'and(uinteger,min(1))';
+		o.default = '2';
+		o.rmempty = false;
+		o.depends('monitor_enabled', '1');
+		attachUnitSuffix(o, _('times'));
+
+		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'));
+		o.default = '0';
+		o.rmempty = false;
+		o.depends('monitor_enabled', '1');
 
 		enabledOpt.onchange = function(ev, sid, value) {
 			if (value === '1') return;
@@ -406,39 +475,16 @@ return view.extend({
 			m.checkDepends();
 		};
 
-		o = s.taboption('settings', form.Value, 'monitor_interval', _('Probe interval (seconds)'));
-		o.datatype = 'and(uinteger,min(2))';
-		o.default = '5';
-		o.rmempty = false;
-		o.depends('monitor_enabled', '1');
-
-		o = s.taboption('settings', form.Value, 'monitor_fail_threshold', _('Failure threshold'));
-		o.datatype = 'and(uinteger,min(1))';
-		o.default = '3';
-		o.rmempty = false;
-		o.depends('monitor_enabled', '1');
-
-		o = s.taboption('settings', form.Value, 'monitor_recover_threshold', _('Recovery threshold'));
-		o.datatype = 'and(uinteger,min(1))';
-		o.default = '2';
-		o.rmempty = false;
-		o.depends('monitor_enabled', '1');
-
-		o = s.taboption('settings', form.Flag, 'monitor_dns_check', _('Probe proxy DNS service'));
-		o.default = '0';
-		o.rmempty = false;
-		o.depends('monitor_enabled', '1');
-
-		o = s.taboption('settings', form.ListValue, 'ipv6_mode', _('IPv6 Handling'));
-		o.value('ignore', _('Do not modify IPv6'));
-		o.value('filter_aaaa', _('Filter AAAA DNS responses'));
-		o.value('reject_wan', _('Reject public IPv6 forwarding and filter AAAA'));
-		o.default = 'ignore';
-		o.rmempty = false;
-
 		m.save = function() {
 			const enabled = s.formvalue('global', 'enabled') || uci.get('flowproxy', 'global', 'enabled');
 			if (enabled === '1') {
+				const tcpEnabled = uci.get('flowproxy', 'global', 'tcp_enabled');
+				const udpEnabled = uci.get('flowproxy', 'global', 'udp_enabled');
+				if (tcpEnabled === '0' && udpEnabled === '0') {
+					ui.addTimeLimitedNotification(null, E('p', _('At least one of TCP or UDP diversion must be enabled.')), 6000, 'danger');
+					return Promise.reject(new Error('Both TCP and UDP disabled'));
+				}
+
 				const ipVal = s.formvalue('global', 'proxy_server_ip_addr') || uci.get('flowproxy', 'global', 'proxy_server_ip_addr');
 				const ifaceVal = uci.get('flowproxy', 'global', 'interface') || 'auto';
 
@@ -532,22 +578,18 @@ return view.extend({
 			return form.Map.prototype.save.apply(m, arguments);
 		};
 
-		o = s.taboption('settings', form.Value, 'traffic_mark', _('Traffic Mark'));
-		o.datatype = 'or(uinteger, hex)';
-		o.default = '0x666';
-
-		o = s.taboption('settings', form.Value, 'routing_table', _('Routing Table ID'));
-		o.datatype = 'and(uinteger,range(1, 4294967295))';
-		o.default = '888';
-
-		o = s.taboption('settings', form.Value, 'rule_priority', _('Rule Priority'));
-		o.datatype = 'and(uinteger,range(0, 4294967295))';
-		o.default = '10000';
-
 		// --- Rules ---
+		o = s.taboption('rules', form.DummyValue, '_rules_hint');
+		o.render = function() {
+			return E('div', { 'class': 'fp-hint' }, [
+				_('Rules are matched from top to bottom. Unmatched traffic is forwarded to the proxy server by default.')
+			]);
+		};
+
 		const nftsets = uci.sections('flowproxy', 'nftset').map(function(ss) { return '@' + ss['.name']; });
 
 		const setupRuleTable = function(type, title, switch_opt) {
+			const label = (type === 'tcp_rule') ? 'TCP' : 'UDP';
 			const st = s.taboption('rules', form.SectionValue, '_tab_' + type, form.TableSection, type, title);
 			const ss = st.subsection;
 			ss.addremove = true;
@@ -565,15 +607,15 @@ return view.extend({
 
 			const createTemplateButtons = function() {
 				const presets = {
-					'priv': { name: 'private (dst)', type: 'dst_ip', val: '@private_dst_ip_v4', action: 'return' },
-					'china': { name: 'china (dst)', type: 'dst_ip', val: '@chnroute_dst_ip_v4', action: 'return' },
-					'src_ip': { name: 'ip (src)', type: 'src_ip', val: '@no_proxy_src_ip_v4', action: 'return' },
-					'dst_ip': { name: 'ip (dst)', type: 'dst_ip', val: '@no_proxy_dst_ip_v4', action: 'return' },
-					'mac': { name: 'mac (src)', type: 'src_mac', val: '@no_proxy_src_mac', action: 'return' },
-					'ports': { name: 'ports (dst)', type: 'dst_port', val: (type === 'tcp_rule') ? '@no_proxy_dst_tcp_ports' : '@no_proxy_dst_udp_ports', action: 'return' }
+					'priv': { name: _('Private IP'), type: 'dst_ip', val: '@private_dst_ip_v4', action: 'return' },
+					'china': { name: _('China Mainland IP'), type: 'dst_ip', val: '@chnroute_dst_ip_v4', action: 'return' },
+					'src_ip': { name: _('Bypass Source IP'), type: 'src_ip', val: '@no_proxy_src_ip_v4', action: 'return' },
+					'dst_ip': { name: _('Bypass Destination IP'), type: 'dst_ip', val: '@no_proxy_dst_ip_v4', action: 'return' },
+					'mac': { name: _('Bypass Source MAC'), type: 'src_mac', val: '@no_proxy_src_mac', action: 'return' },
+					'ports': { name: _('Bypass Destination Ports'), type: 'dst_port', val: (type === 'tcp_rule') ? '@no_proxy_dst_tcp_ports' : '@no_proxy_dst_udp_ports', action: 'return' }
 				};
 				if (type === 'udp_rule') {
-					presets['quic'] = { name: 'QUIC 443 drop', type: 'dst_port', val: '443', action: 'drop' };
+					presets['quic'] = { name: _('Drop QUIC 443'), type: 'dst_port', val: '443', action: 'drop' };
 				}
 				const btnGroup = E('div', { 'style': 'display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center;' }, [
 					E('small', { 'style': 'margin-right: 5px; color: #888;' }, _('Quick add:'))
@@ -589,7 +631,7 @@ return view.extend({
 				Object.keys(presets).forEach(function(k) {
 					const p = presets[k];
 					const bgColor = (p.action === 'drop') ? bgColors.drop : (bgColors[p.type] || '#607d8b');
-					const btnStyle = 'padding: 0 6px; font-size: 0.75rem; height: 22px; line-height: 22px; opacity: 0.9; margin-bottom: 4px; border: none; color: #fff; border-radius: 3px; cursor: pointer; background-color: ' + bgColor + ';';
+					const btnStyle = 'padding: 0 8px; font-size: 0.75rem; height: 22px; line-height: 22px; opacity: 0.9; margin-bottom: 4px; border: none; color: #fff; border-radius: 3px; cursor: pointer; background-color: ' + bgColor + ';';
 
 					btnGroup.appendChild(E('button', {
 						'type': 'button',
@@ -618,19 +660,19 @@ return view.extend({
 					if (titleEl) {
 						titleEl.style.display = 'block';
 						const val = uci.get('flowproxy', 'global', switch_opt);
-						const headerRow = E('div', { 'style': 'display: flex; align-items: center; gap: 10px;' }, [
+						const headerRow = E('div', { 'style': 'display: flex; align-items: center; gap: 12px;' }, [
 							E('span', {}, title),
-							E('div', { 'style': 'font-size: 0.8em; font-weight: normal; display: inline-flex; align-items: center; gap: 5px; color: #666;' }, [
+							E('label', { 'style': 'font-size: 0.8em; font-weight: normal; display: inline-flex; align-items: center; gap: 5px; color: #666; cursor: pointer;' }, [
 								E('input', {
 									'type': 'checkbox',
-									'style': 'width: 16px; height: 18px; cursor: pointer;',
+									'style': 'margin: 0; cursor: pointer;',
 									'checked': (val !== '0') ? 'checked' : null,
 									'change': function(ev) {
 										uci.set('flowproxy', 'global', switch_opt, ev.target.checked ? '1' : '0');
-										ui.addTimeLimitedNotification(null, E('p', _('Master switch updated.')), 3000, 'info');
+										ui.addTimeLimitedNotification(null, E('p', _('%s diversion switch updated. Click "Save & Apply" to take effect.').format(label)), 3500, 'info');
 									}
 								}),
-								E('span', {}, _('enable protocol'))
+								E('span', {}, _('Enable %s diversion').format(label))
 							])
 						]);
 						dom.content(titleEl, [ headerRow, createTemplateButtons() ]);
@@ -641,7 +683,6 @@ return view.extend({
 
 			ss.renderSectionAdd = function(extra_class) {
 				const node = form.TableSection.prototype.renderSectionAdd.apply(this, [extra_class]);
-				const label = (type === 'tcp_rule') ? 'TCP' : 'UDP';
 				const addBtn = node.querySelector('.cbi-button-add');
 				if (addBtn) addBtn.textContent = _('Add rule');
 				const resetBtn = E('button', {
@@ -671,26 +712,26 @@ return view.extend({
 							});
 						}
 					})
-				}, [ E('em', { 'class': 'icon-reload' }), ' ', _('reset %s templates').format(label) ]);
+				}, [ E('em', { 'class': 'icon-reload' }), ' ', _('Reset %s default templates').format(label) ]);
 				node.appendChild(resetBtn);
 				return node;
 			};
 
 			ss.option(form.Flag, 'enabled', _('Enabled')).width = '8%';
 			const match_type = ss.option(form.ListValue, 'match_type', _('Match Type'));
-			match_type.value('dst_ip', 'dest ip');
-			match_type.value('src_ip', 'src ip');
-			match_type.value('src_mac', 'src mac');
-			match_type.value('dst_port', 'dest port');
-			match_type.value('src_port', 'src port');
-			match_type.value('custom', 'custom (raw)');
+			match_type.value('dst_ip', _('Destination IP'));
+			match_type.value('src_ip', _('Source IP'));
+			match_type.value('src_mac', _('Source MAC'));
+			match_type.value('dst_port', _('Destination Port'));
+			match_type.value('src_port', _('Source Port'));
+			match_type.value('custom', _('Custom Expression'));
 			match_type.default = 'dst_ip';
 			match_type.rmempty = false;
-			match_type.width = '15%';
+			match_type.width = '16%';
 
 			const match_value = ss.option(form.Value, 'match_value', _('Match Value'));
 			match_value.rmempty = false;
-			match_value.width = '45%';
+			match_value.width = '42%';
 			nftsets.forEach(function(setName) { match_value.value(setName); });
 			match_value.validate = function(sid, val) {
 				if (!val || val === '') return _('Expecting: %s').format(_('Match Value'));
@@ -754,38 +795,25 @@ return view.extend({
 
 			ss.option(form.Flag, 'counter', _('Counter')).width = '8%';
 			o = ss.option(form.ListValue, 'action', _('Action'));
-			o.value('return', 'return');
-			o.value('proxy', 'proxy');
-			o.value('accept', 'accept');
-			o.value('drop', 'drop');
+			o.value('return', _('Direct bypass'));
+			o.value('proxy', _('Force proxy'));
+			o.value('accept', _('Accept direct'));
+			o.value('drop', _('Drop traffic'));
 			o.default = 'return';
-			o.width = '12%';
+			o.width = '14%';
 		};
 		setupRuleTable('tcp_rule', _('TCP Matching Rules'), 'tcp_enabled');
 		setupRuleTable('udp_rule', _('UDP Matching Rules'), 'udp_enabled');
 
 		// --- Lists ---
-		const predefined = [
-			{ id: 'no_proxy_src_mac', name: _('no_proxy_src_mac'), type: 'macaddr' },
-			{ id: 'no_proxy_src_ip_v4', name: _('no_proxy_src_ip_v4'), type: 'or(ip4addr, cidr4)' },
-			{ id: 'no_proxy_dst_ip_v4', name: _('no_proxy_dst_ip_v4'), type: 'or(ip4addr, cidr4)' },
-			{ id: 'no_proxy_dst_tcp_ports', name: _('no_proxy_dst_tcp_ports'), type: 'or(port, portrange)' },
-			{ id: 'no_proxy_dst_udp_ports', name: _('no_proxy_dst_udp_ports'), type: 'or(port, portrange)' }
-		];
-		predefined.forEach(function(p) {
-			const sl = s.taboption('lists', form.SectionValue, '_list_' + p.id, form.NamedSection, p.id, 'nftset', p.name + ' (@' + p.id + ')');
-			sl.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
-			sl.subsection.option(form.DynamicList, 'elements', _('Elements')).datatype = p.type;
-		});
+		const slRoot = s.taboption('lists', form.SectionValue, '_lists_section', form.NamedSection, 'global', 'flowproxy');
+		slRoot.subsection.tab('builtin', _('Built-in Lists'));
+		slRoot.subsection.tab('bypass', _('Bypass Lists'));
+		slRoot.subsection.tab('custom', _('Custom Sets'));
 
-		const spriv = s.taboption('lists', form.SectionValue, '_list_priv', form.NamedSection, 'private_dst_ip_v4', 'nftset', _('private_dst_ip_v4') + ' (@private_dst_ip_v4)');
-		spriv.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
-		spriv.subsection.option(form.Flag, 'auto_generate', _('auto_generate')).default = '1';
-		o = spriv.subsection.option(form.DynamicList, 'elements', _('elements'));
-		o.datatype = 'cidr4';
-		o.depends('auto_generate', '0');
-
-		const sc = s.taboption('lists', form.SectionValue, '_list_chnroute', form.NamedSection, 'chnroute_dst_ip_v4', 'nftset', _('chnroute_dst_ip_v4') + ' (@chnroute_dst_ip_v4)');
+		// Built-in: China Mainland IP
+		const sc = slRoot.subsection.taboption('builtin', form.SectionValue, '_list_chnroute', form.NamedSection, 'chnroute_dst_ip_v4', 'nftset',
+			_('China Mainland IP'), _('Rule reference: %s').format('@chnroute_dst_ip_v4'));
 		sc.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
 		o = sc.subsection.option(form.Value, 'file_path', _('File Path'));
 		o.default = '/usr/share/flowproxy/chnroute.txt';
@@ -822,7 +850,8 @@ return view.extend({
 			return true;
 		};
 
-		o = sc.subsection.option(form.Button, '_download', _('Update Chnroute'));
+		o = sc.subsection.option(form.Button, '_download', _('Manual Update'));
+		o.inputtitle = _('Update Now');
 		o.inputstyle = 'apply';
 		o.onclick = function(ev, sid) {
 			const urlOpt = m.lookupOption('download_url', sid)[0];
@@ -830,7 +859,7 @@ return view.extend({
 			const pathOpt = m.lookupOption('file_path', sid)[0];
 			const path = (pathOpt ? pathOpt.formvalue(sid) : uci.get('flowproxy', sid, 'file_path')) || '/usr/share/flowproxy/chnroute.txt';
 			if (!url) {
-				ui.addTimeLimitedNotification(null, E('p', _('Please set download_url first')), 5000, 'error');
+				ui.addTimeLimitedNotification(null, E('p', _('Please set download URL first')), 5000, 'error');
 				return;
 			}
 			ui.showModal(null, [ E('p', { 'class': 'spinning', 'id': 'download-msg' }, [ _('Downloading chnroute data...') ]) ]);
@@ -842,7 +871,7 @@ return view.extend({
 						dom.content(msgEl, [ res.reloaded ? _('Updated successfully and reloaded rules.') : _('Updated successfully.') ]);
 					}
 					const cn = document.getElementById('line-count-status');
-					if (cn) dom.content(cn, [ _('(%d lines)').format(res.lines || 0) ]);
+					if (cn) dom.content(cn, [ _('%d entries').format(res.lines || 0) ]);
 					window.setTimeout(ui.hideModal, 1200);
 				} else {
 					ui.hideModal();
@@ -854,7 +883,32 @@ return view.extend({
 			});
 		};
 
-		const sg = s.taboption('lists', form.SectionValue, '_list_custom', form.GridSection, 'nftset', _('Custom nftables sets'));
+		// Built-in: Private IP
+		const spriv = slRoot.subsection.taboption('builtin', form.SectionValue, '_list_priv', form.NamedSection, 'private_dst_ip_v4', 'nftset',
+			_('Private IP'), _('Rule reference: %s').format('@private_dst_ip_v4'));
+		spriv.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
+		spriv.subsection.option(form.Flag, 'auto_generate', _('Auto generate')).default = '1';
+		o = spriv.subsection.option(form.DynamicList, 'elements', _('Elements'));
+		o.datatype = 'cidr4';
+		o.depends('auto_generate', '0');
+
+		// Bypass Lists
+		const predefined = [
+			{ id: 'no_proxy_src_mac', name: _('Bypass Source MAC'), type: 'macaddr' },
+			{ id: 'no_proxy_src_ip_v4', name: _('Bypass Source IP'), type: 'or(ip4addr, cidr4)' },
+			{ id: 'no_proxy_dst_ip_v4', name: _('Bypass Destination IP'), type: 'or(ip4addr, cidr4)' },
+			{ id: 'no_proxy_dst_tcp_ports', name: _('Bypass Destination TCP Ports'), type: 'or(port, portrange)' },
+			{ id: 'no_proxy_dst_udp_ports', name: _('Bypass Destination UDP Ports'), type: 'or(port, portrange)' }
+		];
+		predefined.forEach(function(p) {
+			const sl = slRoot.subsection.taboption('bypass', form.SectionValue, '_list_' + p.id, form.NamedSection, p.id, 'nftset',
+				p.name, _('Rule reference: %s').format('@' + p.id));
+			sl.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
+			sl.subsection.option(form.DynamicList, 'elements', _('Elements')).datatype = p.type;
+		});
+
+		// Custom Sets
+		const sg = slRoot.subsection.taboption('custom', form.SectionValue, '_list_custom', form.GridSection, 'nftset', _('Custom nftables sets'));
 		sg.subsection.addremove = true;
 		sg.subsection.anonymous = false;
 		sg.subsection.nodescription = true;
@@ -865,13 +919,33 @@ return view.extend({
 		};
 		sg.subsection.option(form.Flag, 'enabled', _('Enabled')).default = '1';
 		o = sg.subsection.option(form.ListValue, 'type', _('Element Type'));
-		o.value('ipv4_addr', 'IPv4 Address/CIDR');
-		o.value('ether_addr', 'MAC Address');
-		o.value('inet_service', 'Port/Service');
+		o.value('ipv4_addr', _('IPv4 Address or CIDR'));
+		o.value('ether_addr', _('MAC Address'));
+		o.value('inet_service', _('Port or Range'));
 		o.default = 'ipv4_addr';
 		sg.subsection.option(form.DynamicList, 'elements', _('Elements'));
 
-		// --- Preview & Logs ---
+		// --- Advanced ---
+		o = s.taboption('advanced', form.DummyValue, '_advanced_hint');
+		o.render = function() {
+			return E('div', { 'class': 'fp-hint' }, [
+				_('Low-level policy routing parameters. Default values work for most environments.')
+			]);
+		};
+
+		o = s.taboption('advanced', form.Value, 'traffic_mark', _('Traffic Mark'));
+		o.datatype = 'or(uinteger, hex)';
+		o.default = '0x666';
+
+		o = s.taboption('advanced', form.Value, 'routing_table', _('Routing Table ID'));
+		o.datatype = 'and(uinteger,range(1, 4294967295))';
+		o.default = '888';
+
+		o = s.taboption('advanced', form.Value, 'rule_priority', _('Rule Priority'));
+		o.datatype = 'and(uinteger,range(0, 4294967295))';
+		o.default = '10000';
+
+		// --- Preview ---
 		const sp = s.taboption('preview', form.SectionValue, '_preview_section', form.NamedSection, 'global', 'flowproxy');
 		sp.subsection.tab('generated', _('Generated Config'));
 		sp.subsection.tab('runtime', _('Live Runtime State'));
@@ -879,6 +953,9 @@ return view.extend({
 		o = sp.subsection.taboption('generated', form.DummyValue, '_preview_gen');
 		o.render = function() {
 			return E('div', { 'style': 'width:100%; box-sizing:border-box; margin-top: 10px;' }, [
+				E('div', { 'class': 'fp-hint' }, [
+					_('Preview is generated from saved configuration. Click "Save & Apply" first after making changes.')
+				]),
 				E('div', { 'style': 'margin-bottom: 10px;' }, [
 					E('button', {
 						'type': 'button',
@@ -898,7 +975,7 @@ return view.extend({
 						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action',
 						'click': ui.createHandlerFn(self, 'loadGeneratedPreview')
-					}, [ _('Refresh Status') ])
+					}, [ _('Refresh Config') ])
 				]),
 				E('pre', { 'class': 'nft-code-view', 'id': 'gen-code' }, [ _('loading...') ])
 			]);
@@ -910,21 +987,40 @@ return view.extend({
 				E('div', { 'style': 'margin-bottom: 10px;' }, [
 					E('button', {
 						'type': 'button',
+						'class': 'btn cbi-button cbi-button-apply',
+						'click': ui.createHandlerFn(self, function() {
+							const el = document.getElementById('run-code');
+							if (!el) return;
+							return copyTextToClipboard(el.textContent || '').then(function() {
+								ui.addTimeLimitedNotification(null, E('p', _('Copied')), 3000, 'info');
+							}).catch(function(e) {
+								ui.addTimeLimitedNotification(null, E('p', _('Error: %s').format(e.message || e)), 5000, 'error');
+							});
+						})
+					}, [ _('Copy State') ]),
+					' ',
+					E('button', {
+						'type': 'button',
 						'class': 'btn cbi-button cbi-button-action',
 						'click': ui.createHandlerFn(self, 'loadRuntimePreview')
-					}, [ _('Refresh Status') ])
+					}, [ _('Refresh State') ])
 				]),
 				E('pre', { 'class': 'nft-code-view', 'id': 'run-code' }, [ _('loading...') ])
 			]);
 		};
 
+		// --- Logs ---
 		o = s.taboption('logs', form.ListValue, 'log_level', _('Log Level'));
 		o.value('debug');
 		o.value('info');
 		o.value('warn');
 		o.value('error');
 		o.default = 'info';
-		s.taboption('logs', form.Value, 'log_size', _('Log Size (KB)')).datatype = 'uinteger';
+
+		o = s.taboption('logs', form.Value, 'log_size', _('Log Size'));
+		o.datatype = 'uinteger';
+		o.default = '1024';
+		attachUnitSuffix(o, 'KB');
 
 		o = s.taboption('logs', form.DummyValue, '_log_view');
 		o.render = function() {
@@ -955,15 +1051,16 @@ return view.extend({
 			this.applyStatusDom(status, node);
 
 			const handleTabActivated = L.bind(function(tabName) {
-				if (tabName === 'lists' && !listsLoaded) {
-					listsLoaded = true;
+				if (tabName === 'lists' || tabName === 'builtin') {
 					this.loadChnrouteCount();
-				} else if (tabName === 'preview' && !previewLoaded) {
-					previewLoaded = true;
+				} else if (tabName === 'preview') {
 					this.loadGeneratedPreview();
 					this.loadRuntimePreview();
-				} else if (tabName === 'logs' && !logsLoaded) {
-					logsLoaded = true;
+				} else if (tabName === 'generated') {
+					this.loadGeneratedPreview();
+				} else if (tabName === 'runtime') {
+					this.loadRuntimePreview();
+				} else if (tabName === 'logs') {
 					this.refreshLogs(true);
 				}
 			}, this);
@@ -977,6 +1074,12 @@ return view.extend({
 			// 兼容刷新页面后从 session 自动恢复到非首页 Tab 的初始渲染
 			window.requestAnimationFrame(function() {
 				node.querySelectorAll('[data-tab][data-tab-active="true"]').forEach(function(pane) {
+					let parent = pane.parentElement;
+					while (parent && parent !== node) {
+						if (parent.hasAttribute('data-tab') && parent.getAttribute('data-tab-active') !== 'true')
+							return;
+						parent = parent.parentElement;
+					}
 					const tabName = pane.getAttribute('data-tab');
 					if (tabName) handleTabActivated(tabName);
 				});

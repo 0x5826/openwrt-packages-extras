@@ -56,7 +56,9 @@ probe_iface=$(resolve_proxy_iface "" "$proxy_ip")
 interval=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_interval")" 5 2)
 fail_threshold=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_fail_threshold")" 3 1)
 recover_threshold=$(get_uint_or_default "$(uci -q get "$UCI_CONFIG.global.monitor_recover_threshold")" 2 1)
+dns_proxy_enabled=$(uci -q get "$UCI_CONFIG.global.dns_proxy_enabled" || echo 0)
 dns_check=$(uci -q get "$UCI_CONFIG.global.monitor_dns_check" || echo 0)
+[ "$dns_proxy_enabled" = "1" ] || dns_check=0
 dns_port=$(uci -q get "$UCI_CONFIG.global.proxy_server_dns_port" || echo 53)
 
 [ -z "$proxy_ip" ] && exit 0

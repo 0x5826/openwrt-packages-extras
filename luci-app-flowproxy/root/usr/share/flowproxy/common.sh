@@ -453,9 +453,10 @@ check_proxy_alive() {
 		fi
 	fi
 
-	# 2. 可选旁路由 UDP DNS 服务探测（使用 proxy_server_dns_port，用于识别代理进程异常退出）
+	# 2. 可选旁路由 UDP DNS 服务探测（仅在启用 DNS 转发时生效，用于识别代理进程异常退出）
+	local dns_proxy_enabled=$(uci -q get "$UCI_CONFIG.global.dns_proxy_enabled")
 	local dns_check=$(uci -q get "$UCI_CONFIG.global.monitor_dns_check")
-	if [ "${dns_check:-0}" = "1" ]; then
+	if [ "${dns_proxy_enabled:-0}" = "1" ] && [ "${dns_check:-0}" = "1" ]; then
 		local dns_port=$(uci -q get "$UCI_CONFIG.global.proxy_server_dns_port"); dns_port="${dns_port:-53}"
 		if ! check_proxy_dns "$ip" "$dns_port"; then
 			log_msg debug "Watchdog: UDP DNS port $dns_port probe failed on $ip"

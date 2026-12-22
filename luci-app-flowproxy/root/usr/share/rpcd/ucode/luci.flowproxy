@@ -183,6 +183,7 @@ const methods = {
 				running: (real_running || degraded_active) ? 1 : 0,
 				degraded: degraded_active,
 				dns_running: dns_running,
+				dns_proxy_enabled: dns_proxy_enabled,
 				dns_hijack_active: nft_flags.dns_hijack ? 1 : 0,
 				ipv6_block_active: nft_flags.ipv6_block ? 1 : 0,
 				watchdog_running: watchdog_running ? 1 : 0,
