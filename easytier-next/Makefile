@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 -include $(dir $(lastword $(MAKEFILE_LIST)))../version.mk
 
 PKG_NAME:=easytier-next
-PKG_VERSION:=$(or $(EASYTIER_VERSION),2.6.4)
+PKG_VERSION:=$(or $(EASYTIER_VERSION),2.7.2)
 PKG_RELEASE:=1
 
 # Architecture mapping for pre-built binaries
