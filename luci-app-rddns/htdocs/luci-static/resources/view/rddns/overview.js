@@ -87,6 +87,32 @@ function formatCountdown(nextTs) {
 	return Math.floor(diff / 60) + 'm ' + (diff % 60) + 's';
 }
 
+function renderDetailWithIps(detail) {
+	const text = detail || '-';
+	const ipRe = /((?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*|(?:[0-9a-fA-F]{1,4}:){1,7}:|::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4})*)?|(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))/g;
+	const nodes = [];
+	let lastIndex = 0;
+	let match;
+
+	while ((match = ipRe.exec(text)) !== null) {
+		const prev = match.index > 0 ? text.charAt(match.index - 1) : '';
+		const next = text.charAt(match.index + match[0].length);
+		if (/[0-9a-zA-Z.]/.test(prev) || /[0-9a-zA-Z.]/.test(next))
+			continue;
+		if (match.index > lastIndex)
+			nodes.push(text.slice(lastIndex, match.index));
+		nodes.push(E('strong', {
+			'style': 'color:#1565c0; font-weight:700;'
+		}, match[0]));
+		lastIndex = match.index + match[0].length;
+	}
+
+	if (lastIndex < text.length)
+		nodes.push(text.slice(lastIndex));
+
+	return nodes.length > 0 ? nodes : [ text ];
+}
+
 return view.extend({
 	handleSaveApply: null,
 	handleSave: null,
@@ -141,19 +167,27 @@ return view.extend({
 		});
 	},
 
-	handleDiagnose: function(recordId) {
-		ui.showModal(_('Dry-Run Diagnostics') + ' - ' + recordId, [
+	handleDiagnose: function(recordId, displayLabel) {
+		const modalTitle = _('Dry-Run Diagnostics') + ' - ' + (displayLabel || recordId);
+		const setModalSize = function(modal) {
+			if (modal && modal.style) {
+				modal.style.maxWidth = '820px';
+				modal.style.width = 'min(800px, 92vw)';
+			}
+		};
+
+		setModalSize(ui.showModal(modalTitle, [
 			E('p', { 'class': 'spinning' }, _('Running IP detection, DNS lookup, and provider authentication...'))
-		]);
+		]));
 
 		return callDiagnoseRecord(recordId).then(function(res) {
 			if (!res || !res.ok || !res.data) {
-				ui.showModal(_('Dry-Run Diagnostics') + ' - ' + recordId, [
+				setModalSize(ui.showModal(modalTitle, [
 					E('p', { 'style': 'color:red;' }, (res && res.error) || _('Diagnostics failed.')),
 					E('div', { 'class': 'right' }, [
 						E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
 					])
-				]);
+				]));
 				return;
 			}
 
@@ -165,39 +199,41 @@ return view.extend({
 
 			const rows = [
 				E('tr', { 'class': 'tr table-titles' }, [
-					E('th', { 'class': 'th' }, _('Step')),
-					E('th', { 'class': 'th' }, _('Result')),
-					E('th', { 'class': 'th' }, _('Duration')),
+					E('th', { 'class': 'th', 'style': 'white-space:nowrap;' }, _('Step')),
+					E('th', { 'class': 'th', 'style': 'white-space:nowrap;' }, _('Result')),
+					E('th', { 'class': 'th right', 'style': 'white-space:nowrap;' }, _('Duration')),
 					E('th', { 'class': 'th' }, _('Detail'))
 				])
 			];
 
 			(res.data.steps || []).forEach(function(st) {
 				rows.push(E('tr', { 'class': 'tr' }, [
-					E('td', { 'class': 'td' }, stepLabels[st.step] || st.step),
-					E('td', { 'class': 'td' }, E('span', {
+					E('td', { 'class': 'td', 'style': 'white-space:nowrap;' }, stepLabels[st.step] || st.step),
+					E('td', { 'class': 'td', 'style': 'white-space:nowrap;' }, E('span', {
 						'style': 'font-weight:bold; color:' + (st.ok ? 'green' : 'red') + ';'
 					}, st.ok ? _('Pass') : _('Fail'))),
-					E('td', { 'class': 'td' }, (st.ms != null ? st.ms : 0) + ' ms'),
-					E('td', { 'class': 'td', 'style': 'word-break:break-all;' }, st.detail || '-')
+					E('td', { 'class': 'td right', 'style': 'white-space:nowrap; font-family:monospace; font-size:12px;' }, (st.ms != null ? st.ms : 0) + ' ms'),
+					E('td', { 'class': 'td', 'style': 'font-family:monospace; font-size:12px; overflow-wrap:anywhere;' }, renderDetailWithIps(st.detail))
 				]));
 			});
 
-			ui.showModal(_('Dry-Run Diagnostics') + ' - ' + recordId, [
-				E('p', { 'style': 'font-weight:bold; color:' + (res.data.ok ? 'green' : 'red') + ';' },
+			setModalSize(ui.showModal(modalTitle, [
+				E('p', { 'style': 'font-weight:bold; color:' + (res.data.ok ? 'green' : 'red') + '; margin-bottom:10px;' },
 					res.data.ok ? _('All checks passed.') : _('One or more checks failed.')),
-				E('table', { 'class': 'table cbi-section-table' }, rows),
+				E('div', { 'style': 'overflow-x:auto;' }, [
+					E('table', { 'class': 'table cbi-section-table', 'style': 'width:100%; margin:0;' }, rows)
+				]),
 				E('div', { 'class': 'right', 'style': 'margin-top:12px;' }, [
 					E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
 				])
-			]);
+			]));
 		}).catch(function(err) {
-			ui.showModal(_('Dry-Run Diagnostics') + ' - ' + recordId, [
+			setModalSize(ui.showModal(modalTitle, [
 				E('p', { 'style': 'color:red;' }, _('Request failed: %s').format(err.message || err)),
 				E('div', { 'class': 'right' }, [
 					E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
 				])
-			]);
+			]));
 		});
 	},
 
@@ -255,7 +291,7 @@ return view.extend({
 						'type': 'button',
 						'class': 'btn cbi-button',
 						'style': isErrorState ? 'margin-right:4px;' : '',
-						'click': ui.createHandlerFn(self, 'handleDiagnose', id)
+						'click': ui.createHandlerFn(self, 'handleDiagnose', id, (rec.domain || id) + ' [' + (rec.record_type || '-') + ']')
 					}, _('Diagnose')),
 					isErrorState ? E('button', {
 						'type': 'button',
