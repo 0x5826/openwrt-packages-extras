@@ -73,6 +73,12 @@ msgstr ""
 msgid "Configured"
 msgstr ""
 
+msgid "Consecutive failure count"
+msgstr ""
+
+msgid "Credential"
+msgstr ""
+
 msgid "Credential Status"
 msgstr ""
 
@@ -80,6 +86,12 @@ msgid "Credentials"
 msgstr ""
 
 msgid "Current Status"
+msgstr ""
+
+msgid "Current detected public IP address"
+msgstr ""
+
+msgid "Current record state (ok, backoff, halted)"
 msgstr ""
 
 msgid "Custom HTTP Headers"
@@ -95,6 +107,12 @@ msgid "DNS Records"
 msgstr ""
 
 msgid "DNS Timeout"
+msgstr ""
+
+msgid "DNS provider identifier (cloudflare, aliyun, tencent)"
+msgstr ""
+
+msgid "DNS record type (A or AAAA)"
 msgstr ""
 
 msgid "Debounce Delay"
@@ -199,6 +217,12 @@ msgstr ""
 msgid "Format: Header-Name: Value. Authorization, Token, and Secret header values are automatically redacted in logs."
 msgstr ""
 
+msgid "Formatted time in configured timezone"
+msgstr ""
+
+msgid "Full domain name"
+msgstr ""
+
 msgid "General"
 msgstr ""
 
@@ -241,6 +265,9 @@ msgstr ""
 msgid "Kernel Device Override"
 msgstr ""
 
+msgid "Latest redacted error message"
+msgstr ""
+
 msgid "Level"
 msgstr ""
 
@@ -262,7 +289,7 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
-msgid "Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
+msgid "Manage provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
 msgstr ""
 
 msgid "Manual Entry"
@@ -278,6 +305,9 @@ msgid "Mode"
 msgstr ""
 
 msgid "Must be a non-negative decimal integer or 0x hex value."
+msgstr ""
+
+msgid "Name"
 msgstr ""
 
 msgid "Network Interface"
@@ -346,7 +376,7 @@ msgstr ""
 msgid "Optional root domain override (for example example.com.cn). Leave blank for automatic suffix matching."
 msgstr ""
 
-msgid "Optional shared credentials that can be referenced by multiple DNS records."
+msgid "Optional shared credentials for multiple DNS records."
 msgstr ""
 
 msgid "Overview"
@@ -367,6 +397,9 @@ msgstr ""
 msgid "Preview Template"
 msgstr ""
 
+msgid "Previous IP address before update"
+msgstr ""
+
 msgid "Probe Device Override"
 msgstr ""
 
@@ -380,6 +413,9 @@ msgid "Provider"
 msgstr ""
 
 msgid "Provider Authentication"
+msgstr ""
+
+msgid "Provider Credentials"
 msgstr ""
 
 msgid "Queued %d record(s) for sync."
@@ -403,7 +439,7 @@ msgstr ""
 msgid "Record Type"
 msgstr ""
 
-msgid "Records"
+msgid "Record configuration ID"
 msgstr ""
 
 msgid "Rendered Payload"
@@ -433,12 +469,6 @@ msgstr ""
 msgid "Retrying"
 msgstr ""
 
-msgid "Reusable Credential"
-msgstr ""
-
-msgid "Reusable Credentials"
-msgstr ""
-
 msgid "Root Zone Override"
 msgstr ""
 
@@ -457,7 +487,7 @@ msgstr ""
 msgid "Save and apply changes before testing. Uses the active daemon configuration."
 msgstr ""
 
-msgid "Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record."
+msgid "Select a saved provider credential, or choose Manual Entry to enter credentials directly on this record."
 msgstr ""
 
 msgid "Send Test Notification"
@@ -526,7 +556,13 @@ msgstr ""
 msgid "Total"
 msgstr ""
 
+msgid "Trigger event name (ip_updated, backoff_reached, halted, recovered)"
+msgstr ""
+
 msgid "URL"
+msgstr ""
+
+msgid "UTC time in ISO-8601 format"
 msgstr ""
 
 msgid "Unable to query daemon status."
@@ -536,6 +572,9 @@ msgid "Unified body template for all notification events. Use {{state}} or {{eve
 msgstr ""
 
 msgid "Unified title template for all notification events. Leave blank to use built-in summary title."
+msgstr ""
+
+msgid "Unix timestamp in seconds"
 msgstr ""
 
 msgid "Unknown error"

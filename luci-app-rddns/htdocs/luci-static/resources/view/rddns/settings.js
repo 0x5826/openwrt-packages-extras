@@ -11,6 +11,26 @@ var callTestNotify = rpc.declare({
 	params: [ 'dry_run', 'event' ]
 });
 
+function formatPayloadPreview(rawBody) {
+	if (!rawBody)
+		return '';
+	try {
+		var parsed = JSON.parse(rawBody);
+		if (parsed && typeof parsed === 'object') {
+			if (typeof parsed.text === 'string') {
+				return parsed.text;
+			}
+			if (typeof parsed.title === 'string' && typeof parsed.body === 'string') {
+				return parsed.title + '\n\n' + parsed.body;
+			}
+			return JSON.stringify(parsed, null, 2);
+		}
+	} catch (e) {
+		// Non-JSON payload, display as-is
+	}
+	return rawBody;
+}
+
 function runNotifyTest(dryRun, eventName) {
 	var title = dryRun ? _('Notification Template Preview') : _('Send Test Notification');
 	ui.showModal(title, [
@@ -29,6 +49,11 @@ function runNotifyTest(dryRun, eventName) {
 		}
 
 		var d = res.data;
+		var previewText = formatPayloadPreview(d.body || '');
+		var previewBox = E('pre', {
+			'style': 'max-height:260px; overflow:auto; padding:10px; border:1px solid #d0d0d0; border-radius:4px; font-family:monospace; font-size:12px; line-height:1.5; white-space:pre-wrap; word-break:break-word; margin:0;'
+		}, previewText);
+
 		ui.showModal(title, [
 			E('table', { 'class': 'table cbi-section-table' }, [
 				E('tr', { 'class': 'tr' }, [
@@ -46,11 +71,7 @@ function runNotifyTest(dryRun, eventName) {
 				]) : ''
 			]),
 			E('p', { 'style': 'font-weight:bold; margin-top:12px; margin-bottom:4px;' }, _('Rendered Payload')),
-			E('textarea', {
-				'class': 'cbi-input-textarea',
-				'style': 'width:100%; height:220px; font-family:monospace; font-size:12px; box-sizing:border-box;',
-				'readonly': 'readonly'
-			}, d.body || ''),
+			previewBox,
 			E('div', { 'class': 'right', 'style': 'margin-top:12px;' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
 			])
@@ -312,16 +333,28 @@ return view.extend({
 		o.cfgvalue = function() { return ''; };
 		o.renderWidget = function() {
 			var vars = [
-				'{{event}}', '{{domain}}', '{{record_id}}', '{{provider}}', '{{record_type}}',
-				'{{state}}', '{{old_ip}}', '{{new_ip}}', '{{consecutive_failures}}', '{{error}}',
-				'{{timestamp}}', '{{time_utc}}', '{{time_local}}'
+				{ key: '{{event}}',                desc: _('Trigger event name (ip_updated, backoff_reached, halted, recovered)') },
+				{ key: '{{state}}',                desc: _('Current record state (ok, backoff, halted)') },
+				{ key: '{{domain}}',               desc: _('Full domain name') },
+				{ key: '{{record_type}}',          desc: _('DNS record type (A or AAAA)') },
+				{ key: '{{provider}}',             desc: _('DNS provider identifier (cloudflare, aliyun, tencent)') },
+				{ key: '{{record_id}}',            desc: _('Record configuration ID') },
+				{ key: '{{old_ip}}',               desc: _('Previous IP address before update') },
+				{ key: '{{new_ip}}',               desc: _('Current detected public IP address') },
+				{ key: '{{consecutive_failures}}', desc: _('Consecutive failure count') },
+				{ key: '{{error}}',                desc: _('Latest redacted error message') },
+				{ key: '{{time_local}}',           desc: _('Formatted time in configured timezone') },
+				{ key: '{{time_utc}}',             desc: _('UTC time in ISO-8601 format') },
+				{ key: '{{timestamp}}',            desc: _('Unix timestamp in seconds') }
 			];
-			return E('div', { 'style': 'display:flex; flex-wrap:wrap; gap:6px; padding-top:4px;' },
-				vars.map(function(v) {
-					return E('code', {
-						'style': 'padding:2px 6px; border:1px solid #d0d0d0; border-radius:3px; font-size:12px;'
-					}, v);
-				}));
+			var rows = vars.map(function(item) {
+				return E('tr', { 'class': 'tr' }, [
+					E('td', { 'class': 'td', 'style': 'width:38%; padding:4px 8px; white-space:nowrap;' },
+						E('code', { 'style': 'font-size:12px;' }, item.key)),
+					E('td', { 'class': 'td', 'style': 'padding:4px 8px; font-size:12px;' }, item.desc)
+				]);
+			});
+			return E('table', { 'class': 'table cbi-section-table', 'style': 'margin:4px 0;' }, rows);
 		};
 
 		o = s.taboption('templates', form.Value, 'webhook_title_template', _('Title Template'),

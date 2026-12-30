@@ -75,6 +75,12 @@ msgstr "配置守护进程运行参数、地址探测源、上游解析服务器
 msgid "Configured"
 msgstr "已配置"
 
+msgid "Consecutive failure count"
+msgstr "连续失败次数"
+
+msgid "Credential"
+msgstr "关联凭据"
+
 msgid "Credential Status"
 msgstr "凭据状态"
 
@@ -83,6 +89,12 @@ msgstr "鉴权凭据"
 
 msgid "Current Status"
 msgstr "当前状态"
+
+msgid "Current detected public IP address"
+msgstr "当前检测到的新公网地址"
+
+msgid "Current record state (ok, backoff, halted)"
+msgstr "当前记录状态，如 ok、backoff、halted"
 
 msgid "Custom HTTP Headers"
 msgstr "自定义请求头"
@@ -94,10 +106,16 @@ msgid "DNS"
 msgstr "解析"
 
 msgid "DNS Records"
-msgstr "域名记录"
+msgstr "DNS 记录"
 
 msgid "DNS Timeout"
 msgstr "DNS 超时"
+
+msgid "DNS provider identifier (cloudflare, aliyun, tencent)"
+msgstr "服务商标识，如 cloudflare、aliyun、tencent"
+
+msgid "DNS record type (A or AAAA)"
+msgstr "记录类型，A 或 AAAA"
 
 msgid "Debounce Delay"
 msgstr "事件防抖延时"
@@ -201,6 +219,12 @@ msgstr "IPv6 探测强制使用 IPv6"
 msgid "Format: Header-Name: Value. Authorization, Token, and Secret header values are automatically redacted in logs."
 msgstr "格式为 Header-Name: Value，含鉴权密钥的请求头在日志中会自动脱敏。"
 
+msgid "Formatted time in configured timezone"
+msgstr "按配置时区格式化的本地时间"
+
+msgid "Full domain name"
+msgstr "完整域名"
+
 msgid "General"
 msgstr "常规设置"
 
@@ -243,6 +267,9 @@ msgstr "逻辑接口"
 msgid "Kernel Device Override"
 msgstr "内核网卡名覆盖"
 
+msgid "Latest redacted error message"
+msgstr "最近错误信息，已自动脱敏"
+
 msgid "Level"
 msgstr "日志级别"
 
@@ -264,8 +291,8 @@ msgstr "日志级别"
 msgid "Logs"
 msgstr "运行日志"
 
-msgid "Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
-msgstr "管理可复用的服务商凭据与动态域名记录，记录可直接引用已保存凭据或手动填写。"
+msgid "Manage provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
+msgstr "管理服务商凭据与动态域名记录，记录可直接引用已保存凭据或手动填写。"
 
 msgid "Manual Entry"
 msgstr "手动填写"
@@ -281,6 +308,9 @@ msgstr "模式"
 
 msgid "Must be a non-negative decimal integer or 0x hex value."
 msgstr "必须为非负十进制整数或 0x 开头的十六进制数值。"
+
+msgid "Name"
+msgstr "名称"
 
 msgid "Network Interface"
 msgstr "网络接口"
@@ -348,8 +378,8 @@ msgstr "可选填逻辑接口，将自动解析内核三层设备并通过 SO_BI
 msgid "Optional root domain override (for example example.com.cn). Leave blank for automatic suffix matching."
 msgstr "可选填主域名，例如 example.com.cn，留空则自动按账号域名列表后缀匹配。"
 
-msgid "Optional shared credentials that can be referenced by multiple DNS records."
-msgstr "可选配置的共享凭据，供多条域名记录直接引用。"
+msgid "Optional shared credentials for multiple DNS records."
+msgstr "可选配置，用于多条记录共享同一服务商账号密钥。"
 
 msgid "Overview"
 msgstr "概览"
@@ -369,6 +399,9 @@ msgstr "优先稳定 IPv6 地址"
 msgid "Preview Template"
 msgstr "预览模板"
 
+msgid "Previous IP address before update"
+msgstr "更新前的原公网地址"
+
 msgid "Probe Device Override"
 msgstr "探测网卡名覆盖"
 
@@ -384,6 +417,9 @@ msgstr "服务商"
 msgid "Provider Authentication"
 msgstr "服务商鉴权查询"
 
+msgid "Provider Credentials"
+msgstr "服务商凭据"
+
 msgid "Queued %d record(s) for sync."
 msgstr "已将 %d 条记录加入同步队列。"
 
@@ -391,7 +427,7 @@ msgid "Quiet period in seconds after network interface events before running che
 msgstr "网卡变更事件后的静默等待时间，单位秒。"
 
 msgid "RDDNS"
-msgstr "RDDNS"
+msgstr "动态域名"
 
 msgid "Recent system log entries filtered for rddns."
 msgstr "查看系统日志中与 rddns 相关的最新记录。"
@@ -405,8 +441,8 @@ msgstr "记录统计"
 msgid "Record Type"
 msgstr "记录类型"
 
-msgid "Records"
-msgstr "域名记录列表"
+msgid "Record configuration ID"
+msgstr "记录配置标识"
 
 msgid "Rendered Payload"
 msgstr "渲染结果"
@@ -435,12 +471,6 @@ msgstr "结果"
 msgid "Retrying"
 msgstr "重试中"
 
-msgid "Reusable Credential"
-msgstr "复用凭据"
-
-msgid "Reusable Credentials"
-msgstr "复用凭据"
-
 msgid "Root Zone Override"
 msgstr "主域名覆盖"
 
@@ -459,8 +489,8 @@ msgstr "预览前请先保存并应用配置，将基于守护进程当前生效
 msgid "Save and apply changes before testing. Uses the active daemon configuration."
 msgstr "测试前请先保存并应用配置，将基于守护进程当前生效配置执行。"
 
-msgid "Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record."
-msgstr "选择已保存的凭据进行复用，或保持手动填写直接在本条记录中配置。"
+msgid "Select a saved provider credential, or choose Manual Entry to enter credentials directly on this record."
+msgstr "选择已保存的服务商凭据，或保持手动填写直接在本条记录中配置。"
 
 msgid "Send Test Notification"
 msgstr "发送测试通知"
@@ -528,8 +558,14 @@ msgstr "标题模板"
 msgid "Total"
 msgstr "总数"
 
+msgid "Trigger event name (ip_updated, backoff_reached, halted, recovered)"
+msgstr "触发事件标识，如 ip_updated、backoff_reached、halted、recovered"
+
 msgid "URL"
 msgstr "探测地址"
+
+msgid "UTC time in ISO-8601 format"
+msgstr "UTC 标准时间"
 
 msgid "Unable to query daemon status."
 msgstr "无法获取守护进程运行状态。"
@@ -539,6 +575,9 @@ msgstr "所有通知事件共用的正文模板，可使用 {{state}} 或 {{even
 
 msgid "Unified title template for all notification events. Leave blank to use built-in summary title."
 msgstr "所有通知事件共用的标题模板，留空则使用内置默认标题。"
+
+msgid "Unix timestamp in seconds"
+msgstr "Unix 秒级时间戳"
 
 msgid "Unknown error"
 msgstr "未知错误"

@@ -12,6 +12,18 @@ function providerLabel(provider) {
 	return 'Cloudflare';
 }
 
+function credentialLabel(c) {
+	if (!c)
+		return '';
+	var displayName = (c.name && c.name.trim() !== '') ? c.name.trim() : c['.name'];
+	return displayName + ' [' + providerLabel(c.provider) + ']';
+}
+
+function removeIfActive(section_id) {
+	if (this.isActive(section_id))
+		return form.Value.prototype.remove.call(this, section_id);
+}
+
 return view.extend({
 	load: function() {
 		return Promise.all([
@@ -31,18 +43,23 @@ return view.extend({
 		var m, cs, s, o;
 
 		m = new form.Map('rddns', _('RDDNS') + ' - ' + _('DNS Records'),
-			_('Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline.'));
+			_('Manage provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline.'));
 
-		// Optional reusable credentials section
-		cs = m.section(form.GridSection, 'credential', _('Reusable Credentials'),
-			_('Optional shared credentials that can be referenced by multiple DNS records.'));
+		// Optional shared provider credentials section
+		cs = m.section(form.GridSection, 'credential', _('Provider Credentials'),
+			_('Optional shared credentials for multiple DNS records.'));
 		cs.addremove = true;
-		cs.anonymous = false;
+		cs.anonymous = true;
 		cs.nodescriptions = true;
 		cs.sortable = true;
 		cs.modaltitle = function(section_id) {
-			return _('Edit Credential') + ' - ' + section_id;
+			var name = uci.get('rddns', section_id, 'name');
+			return _('Edit Credential') + (name ? (' - ' + name) : '');
 		};
+
+		o = cs.option(form.Value, 'name', _('Name'));
+		o.placeholder = 'Cloudflare';
+		o.rmempty = false;
 
 		o = cs.option(form.ListValue, 'provider', _('Provider'));
 		o.value('cloudflare', 'Cloudflare');
@@ -64,15 +81,32 @@ return view.extend({
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = cs.option(form.Value, 'access_key_id', 'AccessKey ID / SecretId');
+		o = cs.option(form.Value, '_ali_ak', 'AccessKey ID');
+		o.ucioption = 'access_key_id';
 		o.depends('provider', 'aliyun');
-		o.depends('provider', 'tencent');
+		o.remove = removeIfActive;
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = cs.option(form.Value, 'access_key_secret', 'AccessKey Secret / SecretKey');
+		o = cs.option(form.Value, '_ali_sk', 'AccessKey Secret');
+		o.ucioption = 'access_key_secret';
 		o.depends('provider', 'aliyun');
+		o.remove = removeIfActive;
+		o.password = true;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.Value, '_tc_id', 'SecretId');
+		o.ucioption = 'access_key_id';
 		o.depends('provider', 'tencent');
+		o.remove = removeIfActive;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.Value, '_tc_key', 'SecretKey');
+		o.ucioption = 'access_key_secret';
+		o.depends('provider', 'tencent');
+		o.remove = removeIfActive;
 		o.password = true;
 		o.modalonly = true;
 		o.rmempty = true;
@@ -89,13 +123,14 @@ return view.extend({
 		};
 
 		// DNS records section
-		s = m.section(form.GridSection, 'record', _('Records'));
+		s = m.section(form.GridSection, 'record', _('DNS Records'));
 		s.addremove = true;
-		s.anonymous = false;
+		s.anonymous = true;
 		s.nodescriptions = true;
 		s.sortable = true;
 		s.modaltitle = function(section_id) {
-			return _('Edit Record') + ' - ' + section_id;
+			var domain = uci.get('rddns', section_id, 'domain');
+			return _('Edit Record') + (domain ? (' - ' + domain) : '');
 		};
 
 		s.tab('basic', _('Basic'));
@@ -118,7 +153,7 @@ return view.extend({
 		o.textvalue = function(section_id) {
 			var ref = this.map.data.get('rddns', section_id, 'credential');
 			if (ref && credMap[ref])
-				return providerLabel(credMap[ref].provider) + ' [' + ref + ']';
+				return credentialLabel(credMap[ref]);
 			var p = this.map.data.get('rddns', section_id, 'provider') || 'cloudflare';
 			return providerLabel(p);
 		};
@@ -173,11 +208,11 @@ return view.extend({
 		o.rmempty = true;
 
 		// Credentials tab
-		o = s.taboption('credentials', form.ListValue, 'credential', _('Reusable Credential'),
-			_('Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record.'));
+		o = s.taboption('credentials', form.ListValue, 'credential', _('Credential'),
+			_('Select a saved provider credential, or choose Manual Entry to enter credentials directly on this record.'));
 		o.value('', _('Manual Entry'));
 		creds.forEach(function(c) {
-			o.value(c['.name'], c['.name'] + ' [' + providerLabel(c.provider) + ']');
+			o.value(c['.name'], credentialLabel(c));
 		});
 		o.default = '';
 		o.modalonly = true;
@@ -196,15 +231,32 @@ return view.extend({
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('credentials', form.Value, 'access_key_id', 'AccessKey ID / SecretId');
+		o = s.taboption('credentials', form.Value, '_ali_ak', 'AccessKey ID');
+		o.ucioption = 'access_key_id';
 		o.depends({ credential: '', provider: 'aliyun' });
-		o.depends({ credential: '', provider: 'tencent' });
+		o.remove = removeIfActive;
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('credentials', form.Value, 'access_key_secret', 'AccessKey Secret / SecretKey');
+		o = s.taboption('credentials', form.Value, '_ali_sk', 'AccessKey Secret');
+		o.ucioption = 'access_key_secret';
 		o.depends({ credential: '', provider: 'aliyun' });
+		o.remove = removeIfActive;
+		o.password = true;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = s.taboption('credentials', form.Value, '_tc_id', 'SecretId');
+		o.ucioption = 'access_key_id';
 		o.depends({ credential: '', provider: 'tencent' });
+		o.remove = removeIfActive;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = s.taboption('credentials', form.Value, '_tc_key', 'SecretKey');
+		o.ucioption = 'access_key_secret';
+		o.depends({ credential: '', provider: 'tencent' });
+		o.remove = removeIfActive;
 		o.password = true;
 		o.modalonly = true;
 		o.rmempty = true;
