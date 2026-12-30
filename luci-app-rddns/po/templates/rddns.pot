@@ -1,15 +1,6 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "API Token"
-msgstr ""
-
-msgid "Access Key ID"
-msgstr ""
-
-msgid "Access Key Secret"
-msgstr ""
-
 msgid "Actions"
 msgstr ""
 
@@ -79,6 +70,12 @@ msgstr ""
 msgid "Configure daemon runtime options, IP probing sources, DNS resolvers, and state transition notifications."
 msgstr ""
 
+msgid "Configured"
+msgstr ""
+
+msgid "Credential Status"
+msgstr ""
+
 msgid "Credentials"
 msgstr ""
 
@@ -137,6 +134,9 @@ msgid "Dry-Run Preview"
 msgstr ""
 
 msgid "Duration"
+msgstr ""
+
+msgid "Edit Credential"
 msgstr ""
 
 msgid "Edit Record"
@@ -223,9 +223,6 @@ msgstr ""
 msgid "IP Source"
 msgstr ""
 
-msgid "IP Updated"
-msgstr ""
-
 msgid "IPv4 Probe URLs"
 msgstr ""
 
@@ -233,6 +230,9 @@ msgid "IPv6 Match Rule"
 msgstr ""
 
 msgid "IPv6 Probe URLs"
+msgstr ""
+
+msgid "Incomplete"
 msgstr ""
 
 msgid "Interface"
@@ -262,7 +262,10 @@ msgstr ""
 msgid "Logs"
 msgstr ""
 
-msgid "Manage dynamic DNS records. Each record maintains its own IP detection, backoff, and update state."
+msgid "Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
+msgstr ""
+
+msgid "Manual Entry"
 msgstr ""
 
 msgid "Max Backoff"
@@ -343,6 +346,9 @@ msgstr ""
 msgid "Optional root domain override (for example example.com.cn). Leave blank for automatic suffix matching."
 msgstr ""
 
+msgid "Optional shared credentials that can be referenced by multiple DNS records."
+msgstr ""
+
 msgid "Overview"
 msgstr ""
 
@@ -400,9 +406,6 @@ msgstr ""
 msgid "Records"
 msgstr ""
 
-msgid "Recovered"
-msgstr ""
-
 msgid "Rendered Payload"
 msgstr ""
 
@@ -430,7 +433,10 @@ msgstr ""
 msgid "Retrying"
 msgstr ""
 
-msgid "Retrying Alert"
+msgid "Reusable Credential"
+msgstr ""
+
+msgid "Reusable Credentials"
 msgstr ""
 
 msgid "Root Zone Override"
@@ -449,6 +455,9 @@ msgid "Save and apply changes before previewing. Uses the active daemon configur
 msgstr ""
 
 msgid "Save and apply changes before testing. Uses the active daemon configuration."
+msgstr ""
+
+msgid "Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record."
 msgstr ""
 
 msgid "Send Test Notification"
@@ -488,9 +497,6 @@ msgid "Sync failed: %s"
 msgstr ""
 
 msgid "Syncing"
-msgstr ""
-
-msgid "TTL"
 msgstr ""
 
 msgid "Template Preview"
@@ -548,9 +554,6 @@ msgid "Webhook CA Certificate File"
 msgstr ""
 
 msgid "Webhook URL"
-msgstr ""
-
-msgid "Zone ID"
 msgstr ""
 
 msgid "due now"

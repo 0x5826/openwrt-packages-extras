@@ -287,26 +287,12 @@ return view.extend({
 		o.rawhtml = false;
 		o.cfgvalue = function() { return ''; };
 		o.renderWidget = function() {
-			var eventSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto; margin-right:8px;' }, [
-				E('option', { value: 'ip_updated' }, _('IP Updated')),
-				E('option', { value: 'backoff_reached' }, _('Retrying Alert')),
-				E('option', { value: 'halted' }, _('Fault')),
-				E('option', { value: 'recovered' }, _('Recovered'))
-			]);
 			return E('div', { 'style': 'display:flex; flex-wrap:wrap; gap:8px; align-items:center;' }, [
-				eventSel,
-				E('button', {
-					'type': 'button',
-					'class': 'btn cbi-button',
-					'click': function() {
-						return runNotifyTest(true, eventSel.value);
-					}
-				}, _('Preview Template')),
 				E('button', {
 					'type': 'button',
 					'class': 'btn cbi-button cbi-button-action',
 					'click': function() {
-						return runNotifyTest(false, eventSel.value);
+						return runNotifyTest(false, 'ip_updated');
 					}
 				}, _('Send Test Notification'))
 			]);
@@ -357,19 +343,12 @@ return view.extend({
 		o.rawhtml = false;
 		o.cfgvalue = function() { return ''; };
 		o.renderWidget = function() {
-			var eventSel = E('select', { 'class': 'cbi-input-select', 'style': 'width:auto; margin-right:8px;' }, [
-				E('option', { value: 'ip_updated' }, _('IP Updated')),
-				E('option', { value: 'backoff_reached' }, _('Retrying Alert')),
-				E('option', { value: 'halted' }, _('Fault')),
-				E('option', { value: 'recovered' }, _('Recovered'))
-			]);
 			return E('div', { 'style': 'display:flex; flex-wrap:wrap; gap:8px; align-items:center;' }, [
-				eventSel,
 				E('button', {
 					'type': 'button',
 					'class': 'btn cbi-button',
 					'click': function() {
-						return runNotifyTest(true, eventSel.value);
+						return runNotifyTest(true, 'ip_updated');
 					}
 				}, _('Preview Template'))
 			]);

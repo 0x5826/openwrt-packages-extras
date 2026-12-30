@@ -2,18 +2,93 @@
 'require view';
 'require form';
 'require network';
+'require uci';
+
+function providerLabel(provider) {
+	if (provider === 'aliyun')
+		return _('Aliyun DNS');
+	if (provider === 'tencent')
+		return _('Tencent DNSPod');
+	return 'Cloudflare';
+}
 
 return view.extend({
 	load: function() {
-		return network.getNetworks().catch(function() { return []; });
+		return Promise.all([
+			network.getNetworks().catch(function() { return []; }),
+			uci.load('rddns').catch(function() { return null; })
+		]);
 	},
 
-	render: function(networks) {
-		var m, s, o;
+	render: function(data) {
+		var networks = data[0] || [];
+		var creds = uci.sections('rddns', 'credential') || [];
+		var credMap = {};
+		creds.forEach(function(c) {
+			credMap[c['.name']] = c;
+		});
+
+		var m, cs, s, o;
 
 		m = new form.Map('rddns', _('RDDNS') + ' - ' + _('DNS Records'),
-			_('Manage dynamic DNS records. Each record maintains its own IP detection, backoff, and update state.'));
+			_('Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline.'));
 
+		// Optional reusable credentials section
+		cs = m.section(form.GridSection, 'credential', _('Reusable Credentials'),
+			_('Optional shared credentials that can be referenced by multiple DNS records.'));
+		cs.addremove = true;
+		cs.anonymous = false;
+		cs.nodescriptions = true;
+		cs.sortable = true;
+		cs.modaltitle = function(section_id) {
+			return _('Edit Credential') + ' - ' + section_id;
+		};
+
+		o = cs.option(form.ListValue, 'provider', _('Provider'));
+		o.value('cloudflare', 'Cloudflare');
+		o.value('aliyun', _('Aliyun DNS'));
+		o.value('tencent', _('Tencent DNSPod'));
+		o.default = 'cloudflare';
+		o.rmempty = false;
+
+		o = cs.option(form.Value, 'token', 'API Token',
+			_('Cloudflare API Token with Zone DNS Edit permission.'));
+		o.depends('provider', 'cloudflare');
+		o.password = true;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.Value, 'zone_id', 'Zone ID',
+			_('Optional Cloudflare Zone ID. Leave blank to auto-detect from account zones.'));
+		o.depends('provider', 'cloudflare');
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.Value, 'access_key_id', 'AccessKey ID / SecretId');
+		o.depends('provider', 'aliyun');
+		o.depends('provider', 'tencent');
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.Value, 'access_key_secret', 'AccessKey Secret / SecretKey');
+		o.depends('provider', 'aliyun');
+		o.depends('provider', 'tencent');
+		o.password = true;
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = cs.option(form.DummyValue, '_cred_summary', _('Credential Status'));
+		o.modalonly = false;
+		o.textvalue = function(section_id) {
+			var p = this.map.data.get('rddns', section_id, 'provider') || 'cloudflare';
+			if (p === 'cloudflare')
+				return this.map.data.get('rddns', section_id, 'token') ? _('Configured') : _('Incomplete');
+			var ak = this.map.data.get('rddns', section_id, 'access_key_id');
+			var sk = this.map.data.get('rddns', section_id, 'access_key_secret');
+			return (ak && sk) ? _('Configured') : _('Incomplete');
+		};
+
+		// DNS records section
 		s = m.section(form.GridSection, 'record', _('Records'));
 		s.addremove = true;
 		s.anonymous = false;
@@ -34,11 +109,19 @@ return view.extend({
 		o.editable = true;
 
 		o = s.taboption('basic', form.ListValue, 'provider', _('Provider'));
+		o.depends('credential', '');
 		o.value('cloudflare', 'Cloudflare');
 		o.value('aliyun', _('Aliyun DNS'));
 		o.value('tencent', _('Tencent DNSPod'));
 		o.default = 'cloudflare';
 		o.rmempty = false;
+		o.textvalue = function(section_id) {
+			var ref = this.map.data.get('rddns', section_id, 'credential');
+			if (ref && credMap[ref])
+				return providerLabel(credMap[ref].provider) + ' [' + ref + ']';
+			var p = this.map.data.get('rddns', section_id, 'provider') || 'cloudflare';
+			return providerLabel(p);
+		};
 
 		o = s.taboption('basic', form.Value, 'domain', _('Domain'));
 		o.placeholder = 'home.example.com';
@@ -61,7 +144,7 @@ return view.extend({
 		o = s.taboption('basic', form.ListValue, 'interface', _('Interface'));
 		o.depends('ip_source', 'interface');
 		o.value('', _('Unspecified'));
-		(networks || []).forEach(function(net) {
+		networks.forEach(function(net) {
 			var name = net.getName();
 			if (name && name !== 'loopback') {
 				var l3 = net.getL3Device();
@@ -90,28 +173,38 @@ return view.extend({
 		o.rmempty = true;
 
 		// Credentials tab
-		o = s.taboption('credentials', form.Value, 'token', _('API Token'),
+		o = s.taboption('credentials', form.ListValue, 'credential', _('Reusable Credential'),
+			_('Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record.'));
+		o.value('', _('Manual Entry'));
+		creds.forEach(function(c) {
+			o.value(c['.name'], c['.name'] + ' [' + providerLabel(c.provider) + ']');
+		});
+		o.default = '';
+		o.modalonly = true;
+		o.rmempty = true;
+
+		o = s.taboption('credentials', form.Value, 'token', 'API Token',
 			_('Cloudflare API Token with Zone DNS Edit permission.'));
-		o.depends('provider', 'cloudflare');
+		o.depends({ credential: '', provider: 'cloudflare' });
 		o.password = true;
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('credentials', form.Value, 'zone_id', _('Zone ID'),
+		o = s.taboption('credentials', form.Value, 'zone_id', 'Zone ID',
 			_('Optional Cloudflare Zone ID. Leave blank to auto-detect from account zones.'));
-		o.depends('provider', 'cloudflare');
+		o.depends({ credential: '', provider: 'cloudflare' });
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('credentials', form.Value, 'access_key_id', _('Access Key ID'));
-		o.depends('provider', 'aliyun');
-		o.depends('provider', 'tencent');
+		o = s.taboption('credentials', form.Value, 'access_key_id', 'AccessKey ID / SecretId');
+		o.depends({ credential: '', provider: 'aliyun' });
+		o.depends({ credential: '', provider: 'tencent' });
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('credentials', form.Value, 'access_key_secret', _('Access Key Secret'));
-		o.depends('provider', 'aliyun');
-		o.depends('provider', 'tencent');
+		o = s.taboption('credentials', form.Value, 'access_key_secret', 'AccessKey Secret / SecretKey');
+		o.depends({ credential: '', provider: 'aliyun' });
+		o.depends({ credential: '', provider: 'tencent' });
 		o.password = true;
 		o.modalonly = true;
 		o.rmempty = true;
@@ -123,7 +216,7 @@ return view.extend({
 		o.modalonly = true;
 		o.rmempty = true;
 
-		o = s.taboption('advanced', form.Value, 'ttl', _('TTL'));
+		o = s.taboption('advanced', form.Value, 'ttl', 'TTL');
 		o.datatype = 'and(uinteger,min(1))';
 		o.default = '300';
 		o.placeholder = '300';
@@ -132,7 +225,6 @@ return view.extend({
 
 		o = s.taboption('advanced', form.Flag, 'proxied', _('Cloudflare Proxied'),
 			_('Enable orange-cloud proxy. When enabled, DNS IP comparison is skipped to avoid redundant updates.'));
-		o.depends('provider', 'cloudflare');
 		o.default = '0';
 		o.rmempty = false;
 		o.modalonly = true;

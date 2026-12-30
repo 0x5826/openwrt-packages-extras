@@ -3,15 +3,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: zh_Hans\n"
 
-msgid "API Token"
-msgstr "API 令牌"
-
-msgid "Access Key ID"
-msgstr "访问密钥标识"
-
-msgid "Access Key Secret"
-msgstr "访问密钥密码"
-
 msgid "Actions"
 msgstr "操作"
 
@@ -81,6 +72,12 @@ msgstr "外部命令"
 msgid "Configure daemon runtime options, IP probing sources, DNS resolvers, and state transition notifications."
 msgstr "配置守护进程运行参数、地址探测源、上游解析服务器与状态跃迁通知。"
 
+msgid "Configured"
+msgstr "已配置"
+
+msgid "Credential Status"
+msgstr "凭据状态"
+
 msgid "Credentials"
 msgstr "鉴权凭据"
 
@@ -141,6 +138,9 @@ msgstr "模板预览"
 msgid "Duration"
 msgstr "耗时"
 
+msgid "Edit Credential"
+msgstr "编辑凭据"
+
 msgid "Edit Record"
 msgstr "编辑记录"
 
@@ -169,7 +169,7 @@ msgid "External Command"
 msgstr "外部命令"
 
 msgid "External URL"
-msgstr "外部探测地址"
+msgstr "内置公网IP探测接口"
 
 msgid "Extra CA Certificate File"
 msgstr "附加根证书文件"
@@ -187,7 +187,7 @@ msgid "Fallback polling interval in seconds."
 msgstr "事件触发之外的兜底巡检周期，单位秒。"
 
 msgid "Fallback to External URL"
-msgstr "失败回退至外部探测"
+msgstr "失败回退至内置公网IP探测接口"
 
 msgid "Fault"
 msgstr "故障中"
@@ -225,9 +225,6 @@ msgstr "探测与解析"
 msgid "IP Source"
 msgstr "地址来源"
 
-msgid "IP Updated"
-msgstr "地址更新成功"
-
 msgid "IPv4 Probe URLs"
 msgstr "IPv4 探测地址"
 
@@ -236,6 +233,9 @@ msgstr "IPv6 筛选规则"
 
 msgid "IPv6 Probe URLs"
 msgstr "IPv6 探测地址"
+
+msgid "Incomplete"
+msgstr "未完整"
 
 msgid "Interface"
 msgstr "逻辑接口"
@@ -264,8 +264,11 @@ msgstr "日志级别"
 msgid "Logs"
 msgstr "运行日志"
 
-msgid "Manage dynamic DNS records. Each record maintains its own IP detection, backoff, and update state."
-msgstr "管理动态域名更新记录，每条记录独立运行探测、退避与更新状态机。"
+msgid "Manage reusable provider credentials and dynamic DNS records. Records can reference a saved credential or specify credentials inline."
+msgstr "管理可复用的服务商凭据与动态域名记录，记录可直接引用已保存凭据或手动填写。"
+
+msgid "Manual Entry"
+msgstr "手动填写"
 
 msgid "Max Backoff"
 msgstr "最大退避时长"
@@ -345,6 +348,9 @@ msgstr "可选填逻辑接口，将自动解析内核三层设备并通过 SO_BI
 msgid "Optional root domain override (for example example.com.cn). Leave blank for automatic suffix matching."
 msgstr "可选填主域名，例如 example.com.cn，留空则自动按账号域名列表后缀匹配。"
 
+msgid "Optional shared credentials that can be referenced by multiple DNS records."
+msgstr "可选配置的共享凭据，供多条域名记录直接引用。"
+
 msgid "Overview"
 msgstr "概览"
 
@@ -402,9 +408,6 @@ msgstr "记录类型"
 msgid "Records"
 msgstr "域名记录列表"
 
-msgid "Recovered"
-msgstr "故障恢复正常"
-
 msgid "Rendered Payload"
 msgstr "渲染结果"
 
@@ -432,8 +435,11 @@ msgstr "结果"
 msgid "Retrying"
 msgstr "重试中"
 
-msgid "Retrying Alert"
-msgstr "连续重试异常"
+msgid "Reusable Credential"
+msgstr "复用凭据"
+
+msgid "Reusable Credentials"
+msgstr "复用凭据"
 
 msgid "Root Zone Override"
 msgstr "主域名覆盖"
@@ -452,6 +458,9 @@ msgstr "预览前请先保存并应用配置，将基于守护进程当前生效
 
 msgid "Save and apply changes before testing. Uses the active daemon configuration."
 msgstr "测试前请先保存并应用配置，将基于守护进程当前生效配置执行。"
+
+msgid "Select a saved credential to reuse, or choose Manual Entry to enter credentials directly on this record."
+msgstr "选择已保存的凭据进行复用，或保持手动填写直接在本条记录中配置。"
 
 msgid "Send Test Notification"
 msgstr "发送测试通知"
@@ -491,9 +500,6 @@ msgstr "触发同步失败：%s"
 
 msgid "Syncing"
 msgstr "同步中"
-
-msgid "TTL"
-msgstr "生存时间"
 
 msgid "Template Preview"
 msgstr "模板预览"
@@ -551,9 +557,6 @@ msgstr "通知自签 CA 文件"
 
 msgid "Webhook URL"
 msgstr "通知地址"
-
-msgid "Zone ID"
-msgstr "区域编号"
 
 msgid "due now"
 msgstr "即将重试"

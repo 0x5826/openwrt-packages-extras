@@ -160,10 +160,40 @@ let config = {
 	records: []
 };
 
+let cred_map = {};
+uci_ctx.foreach('rddns', 'credential', function(c) {
+	let cid = c['.name'] || '';
+	if (cid == '')
+		return;
+	cred_map[cid] = {
+		provider: trim(c.provider || 'cloudflare'),
+		token: trim(c.token || ''),
+		access_key_id: trim(c.access_key_id || ''),
+		access_key_secret: trim(c.access_key_secret || ''),
+		zone_id: trim(c.zone_id || '')
+	};
+});
+
 uci_ctx.foreach('rddns', 'record', function(s) {
 	let id = s['.name'] || '';
 	if (id == '')
 		return;
+
+	let cred_ref = trim(s.credential || '');
+	let shared = (cred_ref != '' && cred_map[cred_ref]) ? cred_map[cred_ref] : null;
+
+	let provider = shared ? shared.provider : trim(s.provider || 'cloudflare');
+	let credentials = shared ? {
+		token: shared.token,
+		access_key_id: shared.access_key_id,
+		access_key_secret: shared.access_key_secret,
+		zone_id: trim(s.zone_id || '') != '' ? trim(s.zone_id) : shared.zone_id
+	} : {
+		token: trim(s.token || ''),
+		access_key_id: trim(s.access_key_id || ''),
+		access_key_secret: trim(s.access_key_secret || ''),
+		zone_id: trim(s.zone_id || '')
+	};
 
 	let ip_source = trim(s.ip_source || 'interface');
 	let dev = trim(s.device || '');
@@ -176,7 +206,7 @@ uci_ctx.foreach('rddns', 'record', function(s) {
 	push(config.records, {
 		id: id,
 		enabled: to_bool(s.enabled, true),
-		provider: trim(s.provider || 'cloudflare'),
+		provider: provider,
 		domain: trim(s.domain || ''),
 		zone: trim(s.zone || ''),
 		record_type: trim(s.record_type || 'A'),
@@ -188,12 +218,7 @@ uci_ctx.foreach('rddns', 'record', function(s) {
 		prefer_eui64: to_bool(s.prefer_eui64, false),
 		ttl: to_int(s.ttl, 300),
 		proxied: to_bool(s.proxied, false),
-		credentials: {
-			token: trim(s.token || ''),
-			access_key_id: trim(s.access_key_id || ''),
-			access_key_secret: trim(s.access_key_secret || ''),
-			zone_id: trim(s.zone_id || '')
-		}
+		credentials: credentials
 	});
 });
 
