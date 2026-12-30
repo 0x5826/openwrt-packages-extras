@@ -167,6 +167,7 @@ return view.extend({
 		// Probing & DNS tab
 		o = s.taboption('probing', form.DynamicList, 'dns_servers', _('Upstream DNS Servers'),
 			_('Optional UDP DNS servers (IP or IP:port). Leave blank to use /etc/resolv.conf with public DNS fallback.'));
+		o.default = [ '223.5.5.5:53', '119.29.29.29:53', '114.114.114.114:53' ];
 		o.placeholder = '223.5.5.5:53';
 
 		o = s.taboption('probing', form.Flag, 'ip4_force_v4', _('Force IPv4 for IPv4 Probe URLs'));

@@ -85,6 +85,10 @@ let tz = trim(g.timezone || '');
 if (tz == '')
 	tz = get_system_timezone(uci_ctx);
 
+let dns_servers = to_list(g.dns_servers);
+if (length(dns_servers) == 0)
+	dns_servers = [ '223.5.5.5:53', '119.29.29.29:53', '114.114.114.114:53' ];
+
 let ip4_urls = to_list(g.ip4_urls);
 if (length(ip4_urls) == 0)
 	ip4_urls = [ 'https://4.ipw.cn', 'https://myip4.ipip.net', 'https://ddns.oray.com/checkip', 'https://ip.3322.net' ];
@@ -133,7 +137,7 @@ let config = {
 		dns_timeout: to_int(g.dns_timeout, 3),
 		max_backoff: to_int(g.max_backoff, 3600),
 		ca_file: trim(g.ca_file || ''),
-		dns_servers: to_list(g.dns_servers),
+		dns_servers: dns_servers,
 		ip4_urls: ip4_urls,
 		ip4_force_v4: to_bool(g.ip4_force_v4, true),
 		ip6_urls: ip6_urls,
