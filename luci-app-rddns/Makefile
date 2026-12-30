@@ -21,6 +21,15 @@ define Package/$(PKG_NAME)/postinst
 [ -n "$${IPKG_INSTROOT}" ] || {
 	chmod 0755 /etc/init.d/rddns /usr/libexec/rddns-render-config 2>/dev/null || true
 	chmod 0600 /etc/config/rddns 2>/dev/null || true
+	if [ -f /etc/config/ucitrack ]; then
+		uci -q get ucitrack.@rddns[0] >/dev/null || {
+			uci add ucitrack rddns >/dev/null
+			uci set ucitrack.@rddns[-1].init='rddns'
+			uci commit ucitrack
+		}
+	fi
+	/etc/init.d/rddns enable >/dev/null 2>&1 || true
+	/etc/init.d/rddns start >/dev/null 2>&1 || true
 	/etc/init.d/rpcd restart >/dev/null 2>&1 || true
 }
 exit 0

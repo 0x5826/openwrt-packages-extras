@@ -49,7 +49,10 @@ reload_service() {
 	local enabled
 	config_get_bool enabled main enabled 0
 	if [ "$enabled" -eq 0 ]; then
+		# Stop running instance, then call start (with enabled=0) so procd
+		# keeps the reload trigger registered for future re-enabling.
 		stop
+		start
 		return 0
 	fi
 
