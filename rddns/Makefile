@@ -6,23 +6,24 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=rddns
 PKG_VERSION:=2026.12.30
-PKG_RELEASE:=1
+PKG_RELEASE:=2
+RDDNS_TAG:=v2026.12.30-r1
 
 ifeq ($(ARCH),x86_64)
 	RDDNS_ARCH:=amd64
-	PKG_HASH:=47f9b908d92abb070c8ff441a727feb282a34b237b84647cd3102c946b71527a
+	PKG_HASH:=7cfbc8e16a6681d988c5e1705ea7db1562a2a44c337bcef5e79838eeef268265
 endif
 ifeq ($(ARCH),aarch64)
 	RDDNS_ARCH:=arm64
-	PKG_HASH:=c9707cac09c010bdf6dd3c65ded43428f4d526d3bb4fb17031bc5697c750271a
+	PKG_HASH:=16ce9d97258971be00aff2c8beae58db370af2f31b735b3b8375f4787ab0f97e
 endif
 ifeq ($(ARCH),arm)
 	RDDNS_ARCH:=armv7
-	PKG_HASH:=21e90b154cfb5cf720bbeef9ac1898d69baa250e1eb610d99bfb79e9bb74cd91
+	PKG_HASH:=d478d283bf1efbd76bd0d886885a4089451e82020f5f890970ac2fa018a7d865
 endif
 
-PKG_SOURCE:=rddnsd-v$(PKG_VERSION)-linux-$(RDDNS_ARCH).tar.gz
-PKG_SOURCE_URL:=https://github.com/0x5826/rddns/releases/download/v$(PKG_VERSION)/
+PKG_SOURCE:=rddnsd-$(RDDNS_TAG)-linux-$(RDDNS_ARCH).tar.gz
+PKG_SOURCE_URL:=https://github.com/0x5826/rddns/releases/download/$(RDDNS_TAG)/
 
 PKG_MAINTAINER:=Dante <dante@seckv.com>
 PKG_LICENSE:=MIT
