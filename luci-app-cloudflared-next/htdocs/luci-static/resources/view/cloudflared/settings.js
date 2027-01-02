@@ -2,6 +2,14 @@
 'require view';
 'require form';
 'require uci';
+'require ui';
+'require rpc';
+
+const callServiceAction = rpc.declare({
+	object: 'luci.cloudflared',
+	method: 'service_action',
+	params: [ 'action' ]
+});
 
 function cleanTunnelToken(raw) {
 	if (!raw)
@@ -14,6 +22,14 @@ function cleanTunnelToken(raw) {
 }
 
 return view.extend({
+	handleSaveApply: function(ev, mode) {
+		return this.handleSave(ev).then(function() {
+			return Promise.resolve(ui.changes.apply(mode == '0'));
+		}).then(function() {
+			return L.resolveDefault(callServiceAction('reload'), null);
+		});
+	},
+
 	render: function() {
 		let m, s, o;
 
