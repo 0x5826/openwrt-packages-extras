@@ -414,6 +414,7 @@ const methods = {
 				return { ok: true, logged_in: true };
 
 			ensure_service_enabled('1');
+			system([ '/etc/init.d/tailscale-settings', 'reload' ]);
 
 			if (cur_st == null) {
 				system([ '/etc/init.d/tailscale', 'enable' ]);
@@ -436,7 +437,7 @@ const methods = {
 
 			let argv = [
 				'/bin/sh', '-c',
-				'ts="$1"; shift; "$ts" up "$@" >/dev/null 2>&1 & echo $! > /tmp/tailscale_login.pid',
+				'ts="$1"; shift; ("$ts" up "$@" && /etc/init.d/tailscale-settings reload) >/dev/null 2>&1 & echo $! > /tmp/tailscale_login.pid',
 				'--', ts_bin, '--netfilter-mode=off'
 			];
 
