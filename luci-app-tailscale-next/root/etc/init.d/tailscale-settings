@@ -237,12 +237,19 @@ clean_firewall_rules() {
 
 	if [ "$changed_net" = "1" ]; then
 		uci -q commit network
+		ubus call network reload >/dev/null 2>&1 || true
 		logger -t "$NAME" "Cleaned tailscale network interface"
 	fi
 
 	if [ "$changed_fw" = "1" ]; then
 		uci -q commit firewall
 		/etc/init.d/firewall reload 2>/dev/null
+		if command -v nft >/dev/null 2>&1; then
+			local ch
+			for ch in input_tailscale output_tailscale forward_tailscale accept_from_tailscale accept_to_tailscale helper_tailscale; do
+				nft delete chain inet fw4 "$ch" 2>/dev/null || true
+			done
+		fi
 		logger -t "$NAME" "Cleaned tailscale firewall zone and forwarding rules"
 	fi
 }
@@ -408,7 +415,7 @@ handle_service_state() {
 		logger -t "$NAME" "Service is disabled, stopping tailscale and cleaning up"
 		/etc/init.d/tailscale stop 2>/dev/null || true
 		/etc/init.d/tailscale disable 2>/dev/null || true
-		rm -f "$DAEMON_SIG_FILE"
+		rm -f "$DAEMON_SIG_FILE" /tmp/tailscale_login.pid
 		clean_firewall_rules
 		return 0
 	fi
