@@ -18,17 +18,9 @@
 			"path": "tailscale/overview"
 		}
 	},
-	"admin/vpn/tailscale/devices": {
-		"title": "Devices",
-		"order": 20,
-		"action": {
-			"type": "view",
-			"path": "tailscale/devices"
-		}
-	},
 	"admin/vpn/tailscale/settings": {
 		"title": "Settings",
-		"order": 30,
+		"order": 20,
 		"action": {
 			"type": "view",
 			"path": "tailscale/settings"
@@ -36,7 +28,7 @@
 	},
 	"admin/vpn/tailscale/log": {
 		"title": "Logs",
-		"order": 40,
+		"order": 30,
 		"action": {
 			"type": "view",
 			"path": "tailscale/log"

@@ -26,11 +26,11 @@ msgstr "当前出口节点"
 msgid "Advanced"
 msgstr "高级设置"
 
-msgid "Advertise Exit Node"
-msgstr "宣告出口节点"
-
 msgid "Advertise Subnet Routes"
 msgstr "通告子网路由"
+
+msgid "Advertise as Exit Node"
+msgstr "作为出口节点"
 
 msgid "All Levels"
 msgstr "全部级别"
@@ -41,8 +41,8 @@ msgstr "允许访问局域网"
 msgid "Allow connecting to this router via Tailscale SSH."
 msgstr "允许通过 Tailscale SSH 连接到本路由器。"
 
-msgid "Allow direct local LAN access when using or advertising an exit node."
-msgstr "使用或宣告出口节点时，允许直接访问本地局域网。"
+msgid "Allow direct local LAN access when advertising this router as an exit node."
+msgstr "将本路由器作为出口节点时，允许直接访问本地局域网。"
 
 msgid "Announce local subnets behind this router in CIDR notation (e.g. 192.168.10.0/24)."
 msgstr "以 CIDR 格式向 Tailnet 通告本路由器下挂子网，例如 192.168.10.0/24。"
@@ -59,6 +59,12 @@ msgstr "基本设置"
 msgid "Block all inbound connections from the Tailscale network."
 msgstr "阻止来自 Tailscale 网络的所有主动入站连接。"
 
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Choose whether this router acts as an exit node or routes outbound traffic through another exit node."
+msgstr "选择本路由器作为出口节点，或通过其他出口节点转发全部出站流量。"
+
 msgid "Click the button below to open the Tailscale authentication page in a new tab."
 msgstr "点击下方按钮在新标签页打开 Tailscale 认证页面。"
 
@@ -68,8 +74,8 @@ msgstr "客户端连通性"
 msgid "Close"
 msgstr "关闭"
 
-msgid "Configure Tailscale service, subnet routing, exit node, DNS handling, and daemon options."
-msgstr "配置 Tailscale 服务、子网路由、出口节点、DNS 策略与守护进程参数。"
+msgid "Configure Tailscale service, subnet routing, exit node role, DNS handling, and daemon options."
+msgstr "配置 Tailscale 服务、子网路由、出口节点角色、DNS 策略与守护进程参数。"
 
 msgid "Connection"
 msgstr "连接方式"
@@ -79,6 +85,9 @@ msgstr "连通性检测已完成。"
 
 msgid "Connectivity check failed."
 msgstr "连通性检测失败。"
+
+msgid "Continue"
+msgstr "继续"
 
 msgid "Control Server"
 msgstr "控制服务器"
@@ -94,9 +103,6 @@ msgstr "DNS 模式"
 
 msgid "Device Hostname"
 msgstr "设备主机名"
-
-msgid "Devices"
-msgstr "设备"
 
 msgid "Disabled"
 msgstr "已禁用"
@@ -134,6 +140,9 @@ msgstr "已启用"
 msgid "Exit Node"
 msgstr "出口节点"
 
+msgid "Exit Node Role"
+msgstr "出口节点角色"
+
 msgid "Expose the built-in Tailscale web management interface on port 5252."
 msgstr "在 5252 端口开放 Tailscale 内置 Web 管理界面。"
 
@@ -155,11 +164,17 @@ msgstr "回环穿透"
 msgid "Hostname"
 msgstr "主机名"
 
+msgid "Invalid authentication key format."
+msgstr "预认证密钥格式无效。"
+
 msgid "Just now"
 msgstr "刚刚"
 
 msgid "Last Seen"
 msgstr "最后活跃"
+
+msgid "Leave fields blank for official Tailscale browser login, or specify a custom server and auth key."
+msgstr "留空可直接发起官方浏览器登录，或填写自定义控制服务器与预认证密钥。"
 
 msgid "Level"
 msgstr "级别"
@@ -209,8 +224,8 @@ msgstr "网络能力"
 msgid "No"
 msgstr "否"
 
-msgid "No connectivity check data yet. Click Run Check to probe NAT and DERP latency."
-msgstr "暂无连通性检测结果，请点击上方按钮发起 NAT 与 DERP 延迟探测。"
+msgid "No connectivity check data yet. Click Run Connectivity Check to probe NAT and DERP latency."
+msgstr "暂无连通性检测结果，点击上方按钮即可探测 NAT 类型与 DERP 延迟。"
 
 msgid "No log entries found."
 msgstr "暂无日志记录。"
@@ -232,9 +247,6 @@ msgstr "当前在线"
 
 msgid "OS"
 msgstr "操作系统"
-
-msgid "Offer this router as an exit node for other devices in your Tailnet."
-msgstr "将本路由器作为 Tailnet 内其他设备的出口节点。"
 
 msgid "Official Server"
 msgstr "官方服务器"
@@ -266,11 +278,11 @@ msgstr "可选的自定义节点主机名，用于 Tailnet 内展示。"
 msgid "Overview"
 msgstr "概览"
 
-msgid "Overview of the Tailscale service state, node addresses, and connectivity diagnostics."
-msgstr "查看 Tailscale 服务运行状态、节点地址与网络连通性诊断。"
+msgid "Overview of the Tailscale service state, connected peers, and network connectivity."
+msgstr "查看 Tailscale 服务运行状态、已连接对等设备与网络连通性。"
 
-msgid "Path where tailscaled stores its persistent node state."
-msgstr "tailscaled 持久化节点状态文件的保存路径。"
+msgid "Path inside /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt for persistent node state."
+msgstr "持久化节点状态文件路径，需位于 /etc/tailscale、/var/lib/tailscale、/tmp 或 /mnt 目录下。"
 
 msgid "Peer Devices"
 msgstr "对等设备"
@@ -290,9 +302,6 @@ msgstr "接收流量"
 msgid "Reduce Memory Usage"
 msgstr "降低内存占用"
 
-msgid "Refresh"
-msgstr "刷新"
-
 msgid "Refresh Logs"
 msgstr "刷新日志"
 
@@ -308,12 +317,6 @@ msgstr "重启"
 msgid "Restarting service, please wait..."
 msgstr "正在重启服务，请稍候..."
 
-msgid "Route all outbound traffic through a selected Tailnet exit node."
-msgstr "将全部出站流量路由至选定的 Tailnet 出口节点。"
-
-msgid "Routing & Exit Node"
-msgstr "路由与出口节点"
-
 msgid "Run Connectivity Check"
 msgstr "执行连通性检测"
 
@@ -325,6 +328,9 @@ msgstr "运行中（未托管）"
 
 msgid "Running connectivity check..."
 msgstr "正在执行连通性检测..."
+
+msgid "Select a Tailnet exit node to route all outbound traffic through."
+msgstr "选择一个 Tailnet 出口节点转发全部出站流量。"
 
 msgid "Service Status"
 msgstr "服务状态"
@@ -343,6 +349,9 @@ msgstr "防护模式"
 
 msgid "State File Path"
 msgstr "状态文件路径"
+
+msgid "State file path must reside under /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt."
+msgstr "状态文件路径必须位于 /etc/tailscale、/var/lib/tailscale、/tmp 或 /mnt 目录下。"
 
 msgid "Status"
 msgstr "状态"
@@ -374,15 +383,6 @@ msgstr "Tailscale IPv6"
 msgid "Tailscale Login"
 msgstr "Tailscale 登录"
 
-msgid "Tailscale is not installed."
-msgstr "Tailscale 未安装。"
-
-msgid "Tailscale is not logged in. Please log in to view devices."
-msgstr "Tailscale 未登录，请先登录后查看设备列表。"
-
-msgid "Tailscale is not running."
-msgstr "Tailscale 未运行。"
-
 msgid "Tailscale logged in successfully."
 msgstr "Tailscale 登录成功。"
 
@@ -404,14 +404,14 @@ msgstr "tailscaled 用于 WireGuard 传输的 UDP 端口。"
 msgid "Unknown error"
 msgstr "未知错误"
 
+msgid "Use Another Exit Node"
+msgstr "使用其他出口节点"
+
 msgid "Version"
 msgstr "版本"
 
 msgid "View Tailscale runtime logs from the system log."
 msgstr "查看系统日志中的 Tailscale 运行记录。"
-
-msgid "View peer devices connected in your Tailnet."
-msgstr "查看 Tailnet 中已连接的对等设备。"
 
 msgid "Yes"
 msgstr "是"

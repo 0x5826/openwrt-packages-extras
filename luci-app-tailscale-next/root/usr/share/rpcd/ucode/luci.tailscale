@@ -388,6 +388,27 @@ const methods = {
 			if (authkey != '' && !match(authkey, /^[!-~]+$/))
 				return { ok: false, error: 'Invalid authentication key format.' };
 
+			// Persist custom server / auth key if submitted from login modal
+			if (form_data.save_server === true) {
+				try {
+					let c = cursor();
+					if (c) {
+						if (!c.get('tailscale', 'settings'))
+							c.set('tailscale', 'settings', 'settings');
+						if (loginserver != '')
+							c.set('tailscale', 'settings', 'custom_login_url', loginserver);
+						else
+							c.delete('tailscale', 'settings', 'custom_login_url');
+						if (authkey != '')
+							c.set('tailscale', 'settings', 'custom_login_AuthKey', authkey);
+						else if (form_data.clear_authkey === true)
+							c.delete('tailscale', 'settings', 'custom_login_AuthKey');
+						c.commit('tailscale');
+						c.unload('tailscale');
+					}
+				} catch (e) {}
+			}
+
 			let cur_st = get_status_json(ts_bin);
 			if (cur_st?.BackendState == 'Running' && cur_st?.HaveNodeKey == true)
 				return { ok: true, logged_in: true };

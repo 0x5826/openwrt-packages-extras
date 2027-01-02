@@ -85,10 +85,78 @@ function formatDerp(conn) {
 	return conn.derp_latency ? (code + ' (' + conn.derp_latency + ')') : code;
 }
 
+function formatBytes(bytes) {
+	const num = Number(bytes) || 0;
+	if (num <= 0) return '-';
+	const k = 1000;
+	const units = [ 'B', 'KB', 'MB', 'GB', 'TB' ];
+	const i = Math.min(units.length - 1, Math.floor(Math.log(num) / Math.log(k)));
+	return parseFloat((num / Math.pow(k, i)).toFixed(2)) + ' ' + units[i];
+}
+
+function formatLastSeen(ts) {
+	if (!ts) return '-';
+	if (ts === '0001-01-01T00:00:00Z') return _('Now');
+	const d = new Date(ts);
+	if (isNaN(d.getTime())) return '-';
+	const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+	if (diff < 60) return _('Just now');
+	if (diff < 3600) return _('%d min ago').format(Math.floor(diff / 60));
+	if (diff < 86400) return _('%d hr ago').format(Math.floor(diff / 3600));
+	if (diff < 2592000) return _('%d day ago').format(Math.floor(diff / 86400));
+	return d.toISOString().slice(0, 10);
+}
+
+function renderPeersTable(st) {
+	const peers = (st && st.peers) ? st.peers : {};
+	const ids = Object.keys(peers).sort(function(a, b) {
+		const pa = peers[a], pb = peers[b];
+		if (!!pa.online !== !!pb.online)
+			return pa.online ? -1 : 1;
+		return String(pa.hostname || '').localeCompare(String(pb.hostname || ''));
+	});
+
+	if (ids.length === 0)
+		return E('div', { 'style': 'color:#666;' }, _('No peer devices found.'));
+
+	return E('table', { 'class': 'table cbi-section-table' }, [
+		E('tr', { 'class': 'tr table-titles' }, [
+			E('th', { 'class': 'th' }, _('Status')),
+			E('th', { 'class': 'th' }, _('Hostname')),
+			E('th', { 'class': 'th' }, _('Tailscale IP')),
+			E('th', { 'class': 'th' }, _('OS')),
+			E('th', { 'class': 'th' }, _('Connection')),
+			E('th', { 'class': 'th' }, _('RX')),
+			E('th', { 'class': 'th' }, _('TX')),
+			E('th', { 'class': 'th' }, _('Last Seen'))
+		])
+	].concat(ids.map(function(id) {
+		const p = peers[id];
+		const ips = Array.isArray(p.ips) ? p.ips : [];
+		const ipNode = ips.length > 0
+			? E('div', {}, ips.map(function(ip) { return E('div', { 'style': 'font-family:monospace; font-size:12px;' }, ip); }))
+			: '-';
+		const hostText = (p.hostname || '-') + (p.exit_node ? (' [' + _('Active Exit Node') + ']') : (p.exit_node_option ? (' [' + _('Exit Node') + ']') : ''));
+
+		return E('tr', { 'class': 'tr' }, [
+			E('td', { 'class': 'td' }, E('span', {
+				'style': 'font-weight:bold; color:' + (p.online ? 'green' : '#757575') + ';'
+			}, p.online ? _('Online') : _('Offline'))),
+			E('td', { 'class': 'td' }, hostText),
+			E('td', { 'class': 'td' }, ipNode),
+			E('td', { 'class': 'td' }, p.ostype || '-'),
+			E('td', { 'class': 'td', 'style': 'font-family:monospace; font-size:12px;' }, p.linkadress || '-'),
+			E('td', { 'class': 'td', 'style': 'font-family:monospace; font-size:12px;' }, formatBytes(p.rx)),
+			E('td', { 'class': 'td', 'style': 'font-family:monospace; font-size:12px;' }, formatBytes(p.tx)),
+			E('td', { 'class': 'td', 'style': 'white-space:nowrap;' }, formatLastSeen(p.lastseen))
+		]);
+	})));
+}
+
 function renderConnectivityBody(conn) {
 	if (!conn || !conn.checked) {
 		return E('div', { 'style': 'color:#666;' },
-			_('No connectivity check data yet. Click Run Check to probe NAT and DERP latency.'));
+			_('No connectivity check data yet. Click Run Connectivity Check to probe NAT and DERP latency.'));
 	}
 
 	const items = [
@@ -141,7 +209,7 @@ return view.extend({
 		});
 	},
 
-	showLoginModal: function(url) {
+	showAuthUrlModal: function(url) {
 		const opened = window.open(url, '_blank', 'noopener,noreferrer');
 		ui.showModal(_('Tailscale Login'), [
 			E('p', {}, opened
@@ -183,19 +251,14 @@ return view.extend({
 			}
 			if (st.auth_url) {
 				ui.hideModal();
-				this.showLoginModal(st.auth_url);
+				this.showAuthUrlModal(st.auth_url);
 				return this.refreshOverview();
 			}
 			return this.waitForLoginUrl(attemptsLeft - 1);
 		}, this));
 	},
 
-	handleLogin: function() {
-		const payload = {
-			loginserver: uci.get('tailscale', 'settings', 'custom_login_url') || '',
-			loginserver_authkey: uci.get('tailscale', 'settings', 'custom_login_AuthKey') || ''
-		};
-
+	executeLogin: function(payload) {
 		ui.showModal(_('Tailscale Login'), [
 			E('p', { 'class': 'spinning' }, _('Requesting Tailscale login URL, please wait...'))
 		]);
@@ -208,7 +271,7 @@ return view.extend({
 			}
 			if (res && res.url) {
 				ui.hideModal();
-				this.showLoginModal(res.url);
+				this.showAuthUrlModal(res.url);
 				return this.refreshOverview();
 			}
 			if (res && res.pending) {
@@ -220,6 +283,76 @@ return view.extend({
 			ui.hideModal();
 			ui.addTimeLimitedNotification(null, E('p', _('Request failed: %s').format(err.message || err)), 5000, 'error');
 		});
+	},
+
+	handleLogin: function() {
+		const self = this;
+		const savedUrl = uci.get('tailscale', 'settings', 'custom_login_url') || '';
+		const savedKey = uci.get('tailscale', 'settings', 'custom_login_AuthKey') || '';
+
+		const urlInput = E('input', {
+			'type': 'text',
+			'class': 'cbi-input-text',
+			'style': 'width:100%; box-sizing:border-box;',
+			'placeholder': 'https://headscale.example.com',
+			'value': savedUrl
+		});
+
+		const keyInput = E('input', {
+			'type': 'password',
+			'class': 'cbi-input-password',
+			'style': 'width:100%; box-sizing:border-box;',
+			'placeholder': 'tskey-auth-...',
+			'value': savedKey
+		});
+
+		const errNode = E('p', { 'style': 'color:red; display:none; margin:8px 0 0 0;' }, '');
+
+		ui.showModal(_('Tailscale Login'), [
+			E('p', {}, _('Leave fields blank for official Tailscale browser login, or specify a custom server and auth key.')),
+			E('div', { 'style': 'margin-top:10px;' }, [
+				E('label', { 'style': 'display:block; font-weight:bold; margin-bottom:4px;' }, _('Custom Control Server')),
+				urlInput
+			]),
+			E('div', { 'style': 'margin-top:10px;' }, [
+				E('label', { 'style': 'display:block; font-weight:bold; margin-bottom:4px;' }, _('Pre-Authentication Key')),
+				keyInput
+			]),
+			errNode,
+			E('div', { 'class': 'right', 'style': 'margin-top:14px;' }, [
+				E('button', {
+					'type': 'button',
+					'class': 'btn cbi-button',
+					'style': 'margin-right:6px;',
+					'click': ui.hideModal
+				}, _('Cancel')),
+				E('button', {
+					'type': 'button',
+					'class': 'btn cbi-button cbi-button-action',
+					'click': function() {
+						const url = (urlInput.value || '').trim();
+						const key = (keyInput.value || '').trim();
+						if (url && !/^https?:\/\/[A-Za-z0-9._:\/-]+$/.test(url)) {
+							errNode.textContent = _('Must be a valid http or https URL.');
+							errNode.style.display = 'block';
+							return;
+						}
+						if (key && !/^[!-~]+$/.test(key)) {
+							errNode.textContent = _('Invalid authentication key format.');
+							errNode.style.display = 'block';
+							return;
+						}
+						errNode.style.display = 'none';
+						return self.executeLogin({
+							loginserver: url,
+							loginserver_authkey: key,
+							save_server: true,
+							clear_authkey: (key === '')
+						});
+					}
+				}, _('Continue'))
+			])
+		]);
 	},
 
 	handleLogout: function() {
@@ -278,6 +411,7 @@ return view.extend({
 
 	applyOverviewDom: function(st) {
 		const s = st || {};
+		const isRunning = (s.status === 'running');
 		const stateInfo = renderServiceState(s);
 
 		const statusNode = document.getElementById('ts-status-text');
@@ -292,11 +426,11 @@ return view.extend({
 
 		const restartBtn = document.getElementById('ts-restart-btn');
 		if (restartBtn)
-			restartBtn.style.display = (s.status === 'running' || s.status === 'stopped') ? 'inline-block' : 'none';
+			restartBtn.style.display = (isRunning || s.status === 'stopped') ? 'inline-block' : 'none';
 
 		const logoutBtn = document.getElementById('ts-logout-btn');
 		if (logoutBtn)
-			logoutBtn.style.display = (s.status === 'running' || s.status === 'stopped') ? 'inline-block' : 'none';
+			logoutBtn.style.display = (isRunning || s.status === 'stopped') ? 'inline-block' : 'none';
 
 		const mapText = {
 			'ts-control-server': formatControlServer(s),
@@ -311,12 +445,25 @@ return view.extend({
 			if (el) el.textContent = mapText[id];
 		});
 
+		[ 'ts-row-account', 'ts-row-ipv4', 'ts-row-ipv6', 'ts-row-tun' ].forEach(function(id) {
+			const row = document.getElementById(id);
+			if (row) row.style.display = isRunning ? '' : 'none';
+		});
+
+		const peersSection = document.getElementById('ts-peers-section');
+		if (peersSection)
+			peersSection.style.display = isRunning ? '' : 'none';
+
+		const peersWrap = document.getElementById('ts-peers-wrap');
+		if (peersWrap && isRunning)
+			peersWrap.replaceChildren(renderPeersTable(s));
+
 		const connSection = document.getElementById('ts-conn-section');
 		if (connSection)
-			connSection.style.display = (s.status === 'running') ? '' : 'none';
+			connSection.style.display = isRunning ? '' : 'none';
 
 		const connWrap = document.getElementById('ts-conn-wrap');
-		if (connWrap && s.status === 'running')
+		if (connWrap && isRunning)
 			connWrap.replaceChildren(renderConnectivityBody(s.connectivity));
 	},
 
@@ -336,12 +483,13 @@ return view.extend({
 
 	render: function(data) {
 		const st = data || {};
+		const isRunning = (st.status === 'running');
 		this._lastStatus = st.status || '';
 		const stateInfo = renderServiceState(st);
 
 		const container = E('div', { 'class': 'cbi-map' }, [
 			E('h2', {}, _('Tailscale') + ' - ' + _('Overview')),
-			E('div', { 'class': 'cbi-map-descr' }, _('Overview of the Tailscale service state, node addresses, and connectivity diagnostics.'))
+			E('div', { 'class': 'cbi-map-descr' }, _('Overview of the Tailscale service state, connected peers, and network connectivity.'))
 		]);
 
 		if (st.binary_installed === false) {
@@ -371,14 +519,14 @@ return view.extend({
 								'type': 'button',
 								'id': 'ts-restart-btn',
 								'class': 'btn cbi-button cbi-button-apply',
-								'style': 'display:' + ((st.status === 'running' || st.status === 'stopped') ? 'inline-block' : 'none') + '; margin-right:6px;',
+								'style': 'display:' + ((isRunning || st.status === 'stopped') ? 'inline-block' : 'none') + '; margin-right:6px;',
 								'click': ui.createHandlerFn(this, 'handleRestart')
 							}, _('Restart')),
 							E('button', {
 								'type': 'button',
 								'id': 'ts-logout-btn',
 								'class': 'btn cbi-button cbi-button-reset',
-								'style': 'display:' + ((st.status === 'running' || st.status === 'stopped') ? 'inline-block' : 'none') + ';',
+								'style': 'display:' + ((isRunning || st.status === 'stopped') ? 'inline-block' : 'none') + ';',
 								'click': ui.createHandlerFn(this, 'handleLogout')
 							}, _('Logout'))
 						])
@@ -387,19 +535,19 @@ return view.extend({
 						E('td', { 'class': 'td left' }, _('Control Server')),
 						E('td', { 'class': 'td left', 'id': 'ts-control-server' }, formatControlServer(st))
 					]),
-					E('tr', { 'class': 'tr' }, [
+					E('tr', { 'class': 'tr', 'id': 'ts-row-account', 'style': isRunning ? '' : 'display:none;' }, [
 						E('td', { 'class': 'td left' }, _('Tailnet Account')),
 						E('td', { 'class': 'td left', 'id': 'ts-account' }, st.account || '-')
 					]),
-					E('tr', { 'class': 'tr' }, [
+					E('tr', { 'class': 'tr', 'id': 'ts-row-ipv4', 'style': isRunning ? '' : 'display:none;' }, [
 						E('td', { 'class': 'td left' }, _('Tailscale IPv4')),
 						E('td', { 'class': 'td left', 'id': 'ts-ipv4', 'style': 'font-family:monospace;' }, st.ipv4 || '-')
 					]),
-					E('tr', { 'class': 'tr' }, [
+					E('tr', { 'class': 'tr', 'id': 'ts-row-ipv6', 'style': isRunning ? '' : 'display:none;' }, [
 						E('td', { 'class': 'td left' }, _('Tailscale IPv6')),
 						E('td', { 'class': 'td left', 'id': 'ts-ipv6', 'style': 'font-family:monospace;' }, st.ipv6 || '-')
 					]),
-					E('tr', { 'class': 'tr' }, [
+					E('tr', { 'class': 'tr', 'id': 'ts-row-tun', 'style': isRunning ? '' : 'display:none;' }, [
 						E('td', { 'class': 'td left' }, _('TUN Mode')),
 						E('td', { 'class': 'td left', 'id': 'ts-tun' }, st.TUNMode ? _('Enabled') : _('Disabled'))
 					]),
@@ -412,10 +560,24 @@ return view.extend({
 		]);
 		container.appendChild(statusSection);
 
+		const peersSection = E('fieldset', {
+			'class': 'cbi-section',
+			'id': 'ts-peers-section',
+			'style': isRunning ? '' : 'display:none;'
+		}, [
+			E('legend', {}, _('Peer Devices')),
+			E('div', { 'class': 'cbi-section-node' }, [
+				E('div', { 'id': 'ts-peers-wrap', 'style': 'overflow-x:auto;' }, [
+					isRunning ? renderPeersTable(st) : ''
+				])
+			])
+		]);
+		container.appendChild(peersSection);
+
 		const connSection = E('fieldset', {
 			'class': 'cbi-section',
 			'id': 'ts-conn-section',
-			'style': (st.status === 'running') ? '' : 'display:none;'
+			'style': isRunning ? '' : 'display:none;'
 		}, [
 			E('legend', {}, _('Client Connectivity')),
 			E('div', { 'class': 'cbi-section-node' }, [
@@ -428,7 +590,7 @@ return view.extend({
 					}, _('Run Connectivity Check'))
 				]),
 				E('div', { 'id': 'ts-conn-wrap' }, [
-					st.status === 'running' ? renderConnectivityBody(st.connectivity) : ''
+					isRunning ? renderConnectivityBody(st.connectivity) : ''
 				])
 			])
 		]);

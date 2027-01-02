@@ -22,10 +22,10 @@ msgstr ""
 msgid "Advanced"
 msgstr ""
 
-msgid "Advertise Exit Node"
+msgid "Advertise Subnet Routes"
 msgstr ""
 
-msgid "Advertise Subnet Routes"
+msgid "Advertise as Exit Node"
 msgstr ""
 
 msgid "All Levels"
@@ -37,7 +37,7 @@ msgstr ""
 msgid "Allow connecting to this router via Tailscale SSH."
 msgstr ""
 
-msgid "Allow direct local LAN access when using or advertising an exit node."
+msgid "Allow direct local LAN access when advertising this router as an exit node."
 msgstr ""
 
 msgid "Announce local subnets behind this router in CIDR notation (e.g. 192.168.10.0/24)."
@@ -55,6 +55,12 @@ msgstr ""
 msgid "Block all inbound connections from the Tailscale network."
 msgstr ""
 
+msgid "Cancel"
+msgstr ""
+
+msgid "Choose whether this router acts as an exit node or routes outbound traffic through another exit node."
+msgstr ""
+
 msgid "Click the button below to open the Tailscale authentication page in a new tab."
 msgstr ""
 
@@ -64,7 +70,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-msgid "Configure Tailscale service, subnet routing, exit node, DNS handling, and daemon options."
+msgid "Configure Tailscale service, subnet routing, exit node role, DNS handling, and daemon options."
 msgstr ""
 
 msgid "Connection"
@@ -74,6 +80,9 @@ msgid "Connectivity check completed."
 msgstr ""
 
 msgid "Connectivity check failed."
+msgstr ""
+
+msgid "Continue"
 msgstr ""
 
 msgid "Control Server"
@@ -89,9 +98,6 @@ msgid "DNS Mode"
 msgstr ""
 
 msgid "Device Hostname"
-msgstr ""
-
-msgid "Devices"
 msgstr ""
 
 msgid "Disabled"
@@ -130,6 +136,9 @@ msgstr ""
 msgid "Exit Node"
 msgstr ""
 
+msgid "Exit Node Role"
+msgstr ""
+
 msgid "Expose the built-in Tailscale web management interface on port 5252."
 msgstr ""
 
@@ -151,10 +160,16 @@ msgstr ""
 msgid "Hostname"
 msgstr ""
 
+msgid "Invalid authentication key format."
+msgstr ""
+
 msgid "Just now"
 msgstr ""
 
 msgid "Last Seen"
+msgstr ""
+
+msgid "Leave fields blank for official Tailscale browser login, or specify a custom server and auth key."
 msgstr ""
 
 msgid "Level"
@@ -205,7 +220,7 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-msgid "No connectivity check data yet. Click Run Check to probe NAT and DERP latency."
+msgid "No connectivity check data yet. Click Run Connectivity Check to probe NAT and DERP latency."
 msgstr ""
 
 msgid "No log entries found."
@@ -227,9 +242,6 @@ msgid "Now"
 msgstr ""
 
 msgid "OS"
-msgstr ""
-
-msgid "Offer this router as an exit node for other devices in your Tailnet."
 msgstr ""
 
 msgid "Official Server"
@@ -262,10 +274,10 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-msgid "Overview of the Tailscale service state, node addresses, and connectivity diagnostics."
+msgid "Overview of the Tailscale service state, connected peers, and network connectivity."
 msgstr ""
 
-msgid "Path where tailscaled stores its persistent node state."
+msgid "Path inside /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt for persistent node state."
 msgstr ""
 
 msgid "Peer Devices"
@@ -286,9 +298,6 @@ msgstr ""
 msgid "Reduce Memory Usage"
 msgstr ""
 
-msgid "Refresh"
-msgstr ""
-
 msgid "Refresh Logs"
 msgstr ""
 
@@ -304,12 +313,6 @@ msgstr ""
 msgid "Restarting service, please wait..."
 msgstr ""
 
-msgid "Route all outbound traffic through a selected Tailnet exit node."
-msgstr ""
-
-msgid "Routing & Exit Node"
-msgstr ""
-
 msgid "Run Connectivity Check"
 msgstr ""
 
@@ -320,6 +323,9 @@ msgid "Running (Unmanaged)"
 msgstr ""
 
 msgid "Running connectivity check..."
+msgstr ""
+
+msgid "Select a Tailnet exit node to route all outbound traffic through."
 msgstr ""
 
 msgid "Service Status"
@@ -338,6 +344,9 @@ msgid "Shields Up"
 msgstr ""
 
 msgid "State File Path"
+msgstr ""
+
+msgid "State file path must reside under /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt."
 msgstr ""
 
 msgid "Status"
@@ -370,15 +379,6 @@ msgstr ""
 msgid "Tailscale Login"
 msgstr ""
 
-msgid "Tailscale is not installed."
-msgstr ""
-
-msgid "Tailscale is not logged in. Please log in to view devices."
-msgstr ""
-
-msgid "Tailscale is not running."
-msgstr ""
-
 msgid "Tailscale logged in successfully."
 msgstr ""
 
@@ -400,13 +400,13 @@ msgstr ""
 msgid "Unknown error"
 msgstr ""
 
+msgid "Use Another Exit Node"
+msgstr ""
+
 msgid "Version"
 msgstr ""
 
 msgid "View Tailscale runtime logs from the system log."
-msgstr ""
-
-msgid "View peer devices connected in your Tailnet."
 msgstr ""
 
 msgid "Yes"

@@ -47,17 +47,16 @@ return view.extend({
 		let m, s, o;
 
 		m = new form.Map('tailscale', _('Tailscale') + ' - ' + _('Settings'),
-			_('Configure Tailscale service, subnet routing, exit node, DNS handling, and daemon options.'));
+			_('Configure Tailscale service, subnet routing, exit node role, DNS handling, and daemon options.'));
 
 		s = m.section(form.NamedSection, 'settings', 'settings');
 		s.addremove = false;
 		s.anonymous = true;
 
 		s.tab('basic', _('Basic'));
-		s.tab('routing', _('Routing & Exit Node'));
 		s.tab('advanced', _('Advanced'));
 
-		// Basic tab
+		// Basic tab (home-router essentials)
 		o = s.taboption('basic', form.Flag, 'service_enabled', _('Enable Service'),
 			_('Enable or disable the Tailscale background daemon.'));
 		o.default = '0';
@@ -76,28 +75,12 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.taboption('basic', form.Flag, 'ssh', _('Enable Tailscale SSH'),
-			_('Allow connecting to this router via Tailscale SSH.'));
-		o.default = '0';
-		o.rmempty = false;
-
-		o = s.taboption('basic', form.Flag, 'shields_up', _('Shields Up'),
-			_('Block all inbound connections from the Tailscale network.'));
-		o.default = '0';
-		o.rmempty = false;
-
-		o = s.taboption('basic', form.Flag, 'runwebclient', _('Enable Web Interface'),
-			_('Expose the built-in Tailscale web management interface on port 5252.'));
-		o.default = '0';
-		o.rmempty = false;
-
-		// Routing & Exit Node tab
-		o = s.taboption('routing', form.Flag, 'accept_routes', _('Accept Subnet Routes'),
+		o = s.taboption('basic', form.Flag, 'accept_routes', _('Accept Subnet Routes'),
 			_('Accept subnet routes advertised by other nodes in your Tailnet.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.taboption('routing', form.DynamicList, 'advertise_routes', _('Advertise Subnet Routes'),
+		o = s.taboption('basic', form.DynamicList, 'advertise_routes', _('Advertise Subnet Routes'),
 			_('Announce local subnets behind this router in CIDR notation (e.g. 192.168.10.0/24).'));
 		subroutes.forEach(function(subnet) {
 			o.value(subnet, subnet);
@@ -105,19 +88,44 @@ return view.extend({
 		o.placeholder = '192.168.10.0/24';
 		o.rmempty = true;
 
-		o = s.taboption('routing', form.Flag, 'advertise_exit_node', _('Advertise Exit Node'),
-			_('Offer this router as an exit node for other devices in your Tailnet.'));
+		o = s.taboption('basic', form.ListValue, '_exit_role', _('Exit Node Role'),
+			_('Choose whether this router acts as an exit node or routes outbound traffic through another exit node.'));
+		o.value('off', _('Disabled'));
+		o.value('advertise', _('Advertise as Exit Node'));
+		o.value('use', _('Use Another Exit Node'));
+		o.default = 'off';
+		o.rmempty = false;
+		o.cfgvalue = function(section_id) {
+			const adv = uci.get('tailscale', section_id, 'advertise_exit_node');
+			const exitNode = uci.get('tailscale', section_id, 'exit_node');
+			if (exitNode && String(exitNode).trim() !== '')
+				return 'use';
+			if (adv === '1')
+				return 'advertise';
+			return 'off';
+		};
+		o.write = function(section_id, value) {
+			if (value === 'advertise') {
+				uci.set('tailscale', section_id, 'advertise_exit_node', '1');
+				uci.unset('tailscale', section_id, 'exit_node');
+			} else if (value === 'use') {
+				uci.set('tailscale', section_id, 'advertise_exit_node', '0');
+			} else {
+				uci.set('tailscale', section_id, 'advertise_exit_node', '0');
+				uci.unset('tailscale', section_id, 'exit_node');
+			}
+		};
+		o.remove = function() {};
+
+		o = s.taboption('basic', form.Flag, 'exit_node_allow_lan_access', _('Allow LAN Access'),
+			_('Allow direct local LAN access when advertising this router as an exit node.'));
+		o.depends('_exit_role', 'advertise');
 		o.default = '0';
 		o.rmempty = false;
 
-		o = s.taboption('routing', form.Flag, 'exit_node_allow_lan_access', _('Allow LAN Access'),
-			_('Allow direct local LAN access when using or advertising an exit node.'));
-		o.depends('advertise_exit_node', '1');
-		o.default = '0';
-		o.rmempty = false;
-
-		o = s.taboption('routing', form.ListValue, 'exit_node', _('Exit Node'),
-			_('Route all outbound traffic through a selected Tailnet exit node.'));
+		o = s.taboption('basic', form.ListValue, 'exit_node', _('Exit Node'),
+			_('Select a Tailnet exit node to route all outbound traffic through.'));
+		o.depends('_exit_role', 'use');
 		o.value('', _('None'));
 		if (status.peers) {
 			Object.values(status.peers).forEach(function(peer) {
@@ -145,10 +153,17 @@ return view.extend({
 		o.rmempty = false;
 
 		o = s.taboption('advanced', form.Value, 'state_file', _('State File Path'),
-			_('Path where tailscaled stores its persistent node state.'));
+			_('Path inside /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt for persistent node state.'));
 		o.default = '/etc/tailscale/tailscaled.state';
 		o.placeholder = '/etc/tailscale/tailscaled.state';
 		o.rmempty = false;
+		o.validate = function(section_id, value) {
+			const v = String(value || '').trim();
+			if (!v) return true;
+			if (v.indexOf('..') >= 0 || !/^\/(etc\/tailscale|var\/lib\/tailscale|tmp|mnt)\/[A-Za-z0-9._\/-]+$/.test(v))
+				return _('State file path must reside under /etc/tailscale, /var/lib/tailscale, /tmp, or /mnt.');
+			return true;
+		};
 
 		o = s.taboption('advanced', form.Value, 'custom_login_url', _('Custom Control Server'),
 			_('Optional Headscale or custom control server URL. Leave blank for official Tailscale servers.'));
@@ -166,6 +181,21 @@ return view.extend({
 			_('Optional auth key for headless login against official or custom control servers.'));
 		o.password = true;
 		o.rmempty = true;
+
+		o = s.taboption('advanced', form.Flag, 'ssh', _('Enable Tailscale SSH'),
+			_('Allow connecting to this router via Tailscale SSH.'));
+		o.default = '0';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Flag, 'shields_up', _('Shields Up'),
+			_('Block all inbound connections from the Tailscale network.'));
+		o.default = '0';
+		o.rmempty = false;
+
+		o = s.taboption('advanced', form.Flag, 'runwebclient', _('Enable Web Interface'),
+			_('Expose the built-in Tailscale web management interface on port 5252.'));
+		o.default = '0';
+		o.rmempty = false;
 
 		o = s.taboption('advanced', form.Flag, 'enable_relay', _('Enable Peer Relay'),
 			_('Operate this router as a Peer Relay server (requires Tailscale 1.90.5+ and an open UDP port).'));
