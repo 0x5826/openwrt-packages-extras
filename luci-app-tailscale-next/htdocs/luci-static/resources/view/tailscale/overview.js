@@ -426,7 +426,7 @@ return view.extend({
 
 		const restartBtn = document.getElementById('ts-restart-btn');
 		if (restartBtn)
-			restartBtn.style.display = (isRunning || s.status === 'stopped') ? 'inline-block' : 'none';
+			restartBtn.style.display = s.running ? 'inline-block' : 'none';
 
 		const logoutBtn = document.getElementById('ts-logout-btn');
 		if (logoutBtn)
@@ -519,7 +519,7 @@ return view.extend({
 								'type': 'button',
 								'id': 'ts-restart-btn',
 								'class': 'btn cbi-button cbi-button-apply',
-								'style': 'display:' + ((isRunning || st.status === 'stopped') ? 'inline-block' : 'none') + '; margin-right:6px;',
+								'style': 'display:' + (st.running ? 'inline-block' : 'none') + '; margin-right:6px;',
 								'click': ui.createHandlerFn(this, 'handleRestart')
 							}, _('Restart')),
 							E('button', {
